@@ -1,0 +1,469 @@
+/* Trainings: list, detail and the create/edit form. Built on the products table and orders detail cards. */
+
+.trainings-table {
+  th:nth-child(1),
+  td:nth-child(1) {
+    width: 34%;
+  }
+
+  th:nth-child(5),
+  td:nth-child(5) {
+    width: 150px;
+  }
+}
+
+.trainings-cell-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.trainings-thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--navy);
+  background: var(--navy-tint);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.trainings-cell-price {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Detail page */
+
+.training-notice {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: var(--r);
+  font-size: 13.5px;
+  color: var(--good);
+  background: var(--good-tint);
+}
+
+.training-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+  align-self: flex-start;
+}
+
+.training-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 6;
+  margin-bottom: 16px;
+  object-fit: cover;
+  border-radius: var(--r);
+  background: var(--plate-2);
+}
+
+.training-copy {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  white-space: pre-line;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.training-copy-label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.orders-kv + .training-copy-label {
+  margin-top: 16px;
+}
+
+.training-speaker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  img,
+  .training-speaker-blank {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--plate-2);
+  }
+
+  strong {
+    font-size: 14px;
+  }
+}
+
+.training-seat-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.training-table-person {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.training-enrollees {
+  th:nth-child(2),
+  td:nth-child(2) {
+    width: 80px;
+  }
+
+  th:nth-child(3),
+  td:nth-child(3) {
+    width: 84px;
+  }
+
+  th:nth-child(4),
+  td:nth-child(4) {
+    width: 124px;
+  }
+
+  /* Beats .products-table th:last-child:empty, which sizes a plain actions column. */
+  &.products-table th:nth-child(5):last-child {
+    width: 232px;
+  }
+}
+
+.training-fee-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.training-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.training-small-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* Change requests */
+
+.training-requests {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.training-request {
+  padding: 14px 16px;
+  border-radius: var(--r);
+  background: var(--plate-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.training-request-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+
+  strong {
+    font-size: 13.5px;
+  }
+}
+
+.training-request-meta {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.training-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.training-waive {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+
+  input {
+    width: auto;
+    min-height: 0;
+  }
+}
+
+/* Documents */
+
+.training-docs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+
+  input[type='text'] {
+    flex: 1;
+    min-width: 160px;
+  }
+}
+
+.training-folder {
+  border-top: 1px solid var(--rule);
+  padding: 12px 0;
+
+  &:first-of-type {
+    border-top: none;
+    padding-top: 0;
+  }
+
+  .training-folder {
+    margin-left: 18px;
+    padding-bottom: 0;
+  }
+}
+
+.training-folder-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+
+  > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.training-files {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.training-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 13px;
+
+  > button:first-child {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    text-align: left;
+    color: var(--navy);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.training-file-size {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.training-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--crimson-deep);
+    background: var(--plate-2);
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+/* Form */
+
+.training-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.training-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  h2 {
+    margin-bottom: 0;
+  }
+}
+
+.training-form-hint {
+  margin: -8px 0 0;
+}
+
+.training-form-label {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink-2);
+}
+
+.training-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.training-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--plate);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  cursor: pointer;
+
+  &:has(input:checked) {
+    color: var(--navy);
+    background: var(--navy-tint);
+    box-shadow: inset 0 0 0 1.5px var(--navy);
+  }
+
+  .dialog-field & input {
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    accent-color: var(--navy);
+  }
+}
+
+.training-image-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.training-image-preview {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  color: var(--ink-3);
+  background: var(--plate-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.training-image-actions {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  .dialog-hint {
+    margin: 0;
+  }
+}
+
+.training-form-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 14px 0;
+  background: var(--ground);
+
+  .dialog-error {
+    margin: 0 auto 0 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .training-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .training-header-actions {
+    margin-left: 0;
+  }
+}

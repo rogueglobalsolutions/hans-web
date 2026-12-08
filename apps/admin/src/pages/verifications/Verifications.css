@@ -1,0 +1,162 @@
+/* Verifications: review queue and the review page. Built on the orders detail cards. */
+
+.verifications-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.verifications-table {
+  th:nth-child(1),
+  td:nth-child(1) {
+    width: 32%;
+  }
+
+  th:nth-child(2),
+  td:nth-child(2) {
+    width: 17%;
+  }
+
+  th:nth-child(5),
+  td:nth-child(5) {
+    width: 16%;
+  }
+}
+
+.verification-notice {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: var(--r);
+  font-size: 13.5px;
+  color: var(--good);
+  background: var(--good-tint);
+}
+
+/* ID documents: front and back side by side, each a framed image. */
+
+.verification-doc-hint {
+  margin: -4px 0 14px;
+}
+
+.verification-docs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.verification-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+
+  figcaption {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+}
+
+.verification-doc-image,
+.verification-doc-empty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 8 / 5;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--r);
+  background: var(--plate-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.verification-doc-image {
+  padding: 0;
+  border: none;
+  cursor: zoom-in;
+  transition: box-shadow 140ms var(--ease-out);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  &:hover,
+  &:focus-visible {
+    box-shadow: inset 0 0 0 1.5px var(--navy);
+  }
+}
+
+.verification-doc-empty {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* Decision card: first thing on the right, and first on small screens. */
+
+.verification-decision {
+  order: -1;
+}
+
+.verification-decision-copy {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.verification-decision-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.dialog-copy {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+/* Full-size ID image. */
+
+.verification-zoom {
+  padding: 24px;
+
+  figure {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: min(960px, 100%);
+    max-height: 100%;
+    margin: 0;
+  }
+
+  img {
+    max-width: 100%;
+    max-height: calc(100svh - 120px);
+    object-fit: contain;
+    border-radius: var(--r);
+    background: var(--plate);
+  }
+
+  figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 6px 6px 14px;
+    border-radius: var(--r);
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--ink);
+    background: var(--plate);
+  }
+}
+
+@media (max-width: 760px) {
+  .verification-docs {
+    grid-template-columns: 1fr;
+  }
+}
