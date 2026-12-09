@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Geist } from 'next/font/google'
+import { SiteFooter } from '@/components/SiteFooter'
+import { SiteHeader } from '@/components/SiteHeader'
 import './globals.css'
 
 const geistSans = Geist({
@@ -10,24 +11,24 @@ const geistSans = Geist({
 
 export const metadata: Metadata = {
   title: { default: 'Hans Biomed Store', template: '%s · Hans Biomed Store' },
-  description: 'Shop Hans Biomed products online.',
+  description: 'Shop Hans Biomed products online: MINT threads and cannulas, klardie skincare, and more.',
 }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={`${geistSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="border-b border-neutral-200">
-          <nav className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-4">
-            <Link href="/" className="font-semibold">
-              Hans Biomed
-            </Link>
-            <Link href="/account" className="text-sm">
-              Account
-            </Link>
-          </nav>
-        </header>
-        {children}
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-full bg-navy px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        >
+          Skip to content
+        </a>
+        <SiteHeader />
+        <div id="main" className="flex flex-1 flex-col">
+          {children}
+        </div>
+        <SiteFooter />
       </body>
     </html>
   )

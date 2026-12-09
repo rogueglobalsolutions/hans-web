@@ -7,9 +7,9 @@ export const metadata: Metadata = { title: 'My account' }
 
 export default function AccountPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-      <h1 className="text-2xl font-semibold">My account</h1>
-      <Suspense fallback={<p className="mt-4 text-neutral-500">Loading…</p>}>
+    <main className="shell max-w-3xl flex-1 py-12">
+      <h1 className="text-[28px] font-semibold tracking-[-0.03em]">My account</h1>
+      <Suspense fallback={<p className="mt-4 text-ink-3">Loading…</p>}>
         <AccountDetails />
       </Suspense>
     </main>
@@ -24,7 +24,7 @@ async function AccountDetails() {
         Signed in as <strong>{user.fullName}</strong> ({user.email})
       </p>
       <form action={logout}>
-        <button type="submit" className="rounded-md border border-neutral-300 px-4 py-2">
+        <button type="submit" className="btn btn-sm border border-card-border bg-plate text-ink-2 hover:bg-plate-2">
           Sign out
         </button>
       </form>

@@ -53,6 +53,39 @@ export interface CommerceProduct {
   variants: CommerceProductVariant[]
 }
 
+/** Public store catalog (`GET /api/products/storefront`): no prices, readable without signing in. */
+export interface StorefrontProduct {
+  id: string
+  name: string
+  description: string | null
+  brand: string | null
+  /** Path on the API host, e.g. `/assets/products/...`. */
+  imageUrl: string | null
+  images: string[]
+  fdaCleared: boolean
+  variantCount: number
+  variants: string[]
+  inStock: boolean
+  /** A real compare-at price above the price. */
+  onSale: boolean
+  discountPercent: number | null
+  createdAt: string
+}
+
+export interface StorefrontBrand {
+  name: string
+  productCount: number
+  imageUrl: string | null
+}
+
+export interface Storefront {
+  products: StorefrontProduct[]
+  brands: StorefrontBrand[]
+  /** Most units sold in paid orders over the last 90 days; empty when nothing sold. */
+  bestSellerIds: string[]
+  onSaleIds: string[]
+}
+
 export interface CommerceProductList {
   items: CommerceProduct[]
   total: number

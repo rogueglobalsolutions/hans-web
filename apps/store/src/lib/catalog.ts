@@ -1,0 +1,83 @@
+import 'server-only'
+import { cache } from 'react'
+import type { ApiResponse, CommerceProductList, Storefront, StorefrontProduct } from '@hans/shared'
+import { apiUrl, backendFetch } from './api'
+import { getSession } from './session'
+
+/**
+ * The public catalog (no prices). Read at request time behind <Suspense>, so a build never
+ * depends on the API being up; the API caches it for a minute. Deduplicated per request.
+ */
+export const getStorefront = cache(async (): Promise<Storefront> => {
+  const res = await fetch(apiUrl('/products/storefront'), {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  })
+  const body = (await res.json().catch(() => null)) as ApiResponse<Storefront> | null
+  if (!res.ok || !body?.success || !body.data) {
+    throw new Error(body?.message || `Could not load the store (${res.status})`)
+  }
+  return body.data
+})
+
+export interface ProductPrice {
+  price: number | null
+  /** Lowest and highest variant price, when the variants differ. */
+  min: number | null
+  max: number | null
+  compareAtPrice: number | null
+  currency: string
+}
+
+export type PriceBook = Map<string, ProductPrice>
+
+/**
+ * Prices for the signed-in customer, or null for a guest. Prices are never part of the public
+ * catalog; they come from the authenticated product list.
+ */
+export const getPriceBook = cache(async (): Promise<PriceBook | null> => {
+  const session = await getSession()
+  if (!session) return null
+  try {
+    const list = await backendFetch<CommerceProductList & { items: (CommerceProductList['items'][number] & { compareAtPrice?: number | null })[] }>(
+      '/products?limit=100',
+    )
+    const book: PriceBook = new Map()
+    for (const item of list.items) {
+      const variantPrices = item.variants.map((v) => v.price).filter((p): p is number => p != null)
+      const all = variantPrices.length ? variantPrices : item.price != null ? [item.price] : []
+      book.set(item.id, {
+        price: item.price,
+        min: all.length ? Math.min(...all) : null,
+        max: all.length ? Math.max(...all) : null,
+        compareAtPrice: item.compareAtPrice ?? null,
+        currency: item.currency || 'USD',
+      })
+    }
+    return book
+  } catch {
+    // An expired backend token reads as a guest rather than breaking the page.
+    return null
+  }
+})
+
+/** Absolute URL of a product photo served by the API host. */
+export function productImage(path: string | null | undefined): string | null {
+  if (!path) return null
+  if (/^https?:\/\//.test(path)) return path
+  const origin = new URL(apiUrl('/')).origin
+  return `${origin}/${path.replace(/^\/+/, '')}`
+}
+
+export function byIds(products: StorefrontProduct[], ids: string[]) {
+  const map = new Map(products.map((p) => [p.id, p]))
+  return ids.map((id) => map.get(id)).filter((p): p is StorefrontProduct => !!p)
+}
+
+export function formatMoney(value: number, currency = 'USD') {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
+  }).format(value)
+}

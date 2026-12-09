@@ -1,49 +1,389 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
-import type { CommerceProductList } from '@hans/shared'
-import { backendFetch } from '@/lib/api'
-import { getCurrentUser } from '@/lib/auth'
+import type { Storefront, StorefrontBrand, StorefrontProduct } from '@hans/shared'
+import { IconArrowRight, IconTag } from '@/components/icons'
+import { ProductCard } from '@/components/ProductCard'
+import { byIds, getPriceBook, getStorefront, productImage, type PriceBook } from '@/lib/catalog'
 
 export default function HomePage() {
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
-      <h1 className="text-3xl font-semibold">Hans Biomed Store</h1>
-      <Suspense fallback={<p className="mt-6 text-neutral-500">Loading products…</p>}>
-        <Catalog />
+    <main className="shell flex flex-col gap-16 pt-6 sm:gap-20">
+      <Suspense fallback={<HomeSkeleton />}>
+        <Home />
       </Suspense>
     </main>
   )
 }
 
-const money = (value: number | null, currency: string) =>
-  value == null ? '' : new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value)
-
-async function Catalog() {
-  // The backend product catalog currently requires a signed-in USER or MED account.
-  const user = await getCurrentUser()
-  if (!user) {
-    return (
-      <p className="mt-6">
-        <Link href="/login" className="underline">
-          Sign in
-        </Link>{' '}
-        to browse products.
-      </p>
-    )
+async function Home() {
+  let storefront: Storefront
+  try {
+    storefront = await getStorefront()
+  } catch {
+    return <Unavailable />
   }
+  const prices = await getPriceBook()
+  const { products, brands } = storefront
+  if (!products.length) return <Unavailable empty />
 
-  const { items } = await backendFetch<CommerceProductList>('/products?limit=24')
-  if (items.length === 0) return <p className="mt-6 text-neutral-500">No products yet.</p>
+  const featured = roundRobin(products, 8)
+  const featuredIds = new Set(featured.map((p) => p.id))
+  const bestSellers = byIds(products, storefront.bestSellerIds)
+  const onSale = byIds(products, storefront.onSaleIds)
+  const brandRows = brands
+    .map((brand) => ({
+      brand,
+      items: products.filter((p) => p.brand === brand.name && p.imageUrl && !featuredIds.has(p.id)).slice(0, 4),
+    }))
+    .filter((row) => row.items.length >= 4)
 
   return (
-    <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {items.map((product) => (
-        <li key={product.id} className="rounded-lg border border-neutral-200 p-4">
-          <p className="font-medium">{product.name}</p>
-          {product.category && <p className="text-sm text-neutral-500">{product.category}</p>}
-          <p className="mt-2">{money(product.price, product.currency || 'USD')}</p>
+    <>
+      <Hero products={products} brands={brands} signedIn={!!prices} />
+      <BrandCircles brands={brands} />
+
+      <section aria-labelledby="featured">
+        <div className="section-head">
+          <h2 id="featured" className="section-title">
+            Featured products
+          </h2>
+          <Link href="/shop" className="section-link">
+            View all {products.length}
+          </Link>
+        </div>
+        <ProductGrid products={featured} prices={prices} />
+      </section>
+
+      <Spotlights products={products} brands={brands} />
+
+      {bestSellers.length > 0 && (
+        <section aria-labelledby="best">
+          <div className="section-head">
+            <h2 id="best" className="section-title">
+              Best sellers
+            </h2>
+            <p className="text-[13px] text-ink-3">Most ordered in the last 90 days</p>
+          </div>
+          <ProductGrid products={bestSellers.slice(0, 8)} prices={prices} />
+        </section>
+      )}
+
+      {onSale.length > 0 && (
+        <section aria-labelledby="sale" className="rounded-[var(--radius-panel)] bg-crimson-tint p-5 sm:p-8">
+          <div className="section-head">
+            <h2 id="sale" className="section-title flex items-center gap-2 text-crimson-deep">
+              <IconTag width={24} height={24} />
+              On sale now
+            </h2>
+            <Link href="/shop?sale=1" className="section-link text-crimson-deep">
+              See all
+            </Link>
+          </div>
+          <ProductGrid products={onSale.slice(0, 4)} prices={prices} />
+        </section>
+      )}
+
+      {brandRows.map(({ brand, items }) => (
+        <section key={brand.name} aria-labelledby={`row-${slug(brand.name)}`}>
+          <div className="section-head">
+            <h2 id={`row-${slug(brand.name)}`} className="section-title">
+              More from {brand.name}
+            </h2>
+            <Link href={`/shop?brand=${encodeURIComponent(brand.name)}`} className="section-link">
+              All {brand.productCount}
+            </Link>
+          </div>
+          <ProductGrid products={items} prices={prices} />
+        </section>
+      ))}
+    </>
+  )
+}
+
+/* ─── Hero: a navy stage with real product photos, plus two brand promo cards ─── */
+
+function Hero({
+  products,
+  brands,
+  signedIn,
+}: {
+  products: StorefrontProduct[]
+  brands: StorefrontBrand[]
+  signedIn: boolean
+}) {
+  // One photographed product from each of the biggest brands, not the one their promo card shows.
+  const stage = brands
+    .map((brand) => {
+      const shot = products.filter((p) => p.brand === brand.name && p.imageUrl)
+      return shot.find((p) => p.imageUrl !== brand.imageUrl) ?? shot[0]
+    })
+    .filter((p): p is StorefrontProduct => !!p)
+    .slice(0, 3)
+  const promos = brands.slice(0, 2)
+
+  return (
+    <section className="grid gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]" aria-labelledby="hero-title">
+      <div className="relative isolate grid min-h-[460px] overflow-hidden rounded-[var(--radius-panel)] bg-navy text-on-navy md:grid-cols-[1.05fr_1fr]">
+        <div className="flex flex-col justify-center gap-6 p-8 sm:p-12">
+          <h1 id="hero-title" className="text-[clamp(34px,4.4vw,58px)] font-semibold leading-[1.02] tracking-[-0.035em]">
+            Shop the Hans&nbsp;Biomed range online
+          </h1>
+          <p className="max-w-md text-[16px] leading-relaxed text-on-navy-2">
+            {products.length} products from {listNames(brands.map((b) => b.name))}.
+            {signedIn ? ' Your prices are shown on every product.' : ' Browse freely; sign in to see prices and order.'}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/shop" className="btn btn-light">
+              Shop all products
+              <IconArrowRight width={18} height={18} />
+            </Link>
+            {!signedIn && (
+              <Link href="/login" className="btn btn-ghost-light">
+                Sign in for prices
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <div className="relative hidden min-h-[360px] md:block" aria-hidden="true">
+          {stage.map((product, i) => {
+            const src = productImage(product.imageUrl)
+            if (!src) return null
+            const place = [
+              'left-[2%] top-[20%] w-[52%] rotate-[-4deg]',
+              'right-[5%] top-[7%] w-[40%] rotate-[4deg]',
+              'right-[9%] bottom-[7%] w-[42%] rotate-[-2deg]',
+            ][i]
+            return (
+              <div
+                key={product.id}
+                className={`settle absolute aspect-square overflow-hidden rounded-[18px] bg-plate shadow-[0_18px_40px_rgb(5_14_32/0.35)] ${place}`}
+                style={{ animationDelay: `${120 + i * 140}ms`, zIndex: i === 0 ? 2 : 1 }}
+              >
+                <Image src={src} alt="" fill priority sizes="(min-width: 1024px) 22vw, 40vw" className="object-cover" />
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        {promos.map((brand, i) => (
+          <PromoCard key={brand.name} brand={brand} tone={i === 0 ? 'navy' : 'well'} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function PromoCard({ brand, tone }: { brand: StorefrontBrand; tone: 'navy' | 'well' }) {
+  const src = productImage(brand.imageUrl)
+  const href = `/shop?brand=${encodeURIComponent(brand.name)}`
+  return (
+    <Link
+      href={href}
+      className={`group relative flex min-h-[200px] overflow-hidden rounded-[var(--radius-panel)] border transition-shadow hover:shadow-[var(--shadow-lift)] ${
+        tone === 'navy' ? 'border-navy-tint bg-navy-tint' : 'border-card-border bg-plate'
+      }`}
+    >
+      <div className="relative z-10 flex flex-col justify-between gap-4 p-6">
+        <div>
+          <p className="text-[13px] font-semibold text-navy-700">{brand.productCount} products</p>
+          <h2 className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink">{brand.name}</h2>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-navy">
+          Shop {brand.name}
+          <IconArrowRight width={17} height={17} className="transition-transform duration-300 group-hover:translate-x-1" />
+        </span>
+      </div>
+      {src && (
+        <div className="absolute inset-y-0 right-0 w-[52%]">
+          <Image
+            src={src}
+            alt=""
+            fill
+            sizes="(min-width: 1024px) 14vw, 40vw"
+            className="object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
+          />
+        </div>
+      )}
+    </Link>
+  )
+}
+
+/* ─── Round brand tiles ("Start exploring") ─── */
+
+function BrandCircles({ brands }: { brands: StorefrontBrand[] }) {
+  if (brands.length < 2) return null
+  return (
+    <section aria-labelledby="brands">
+      <div className="section-head">
+        <h2 id="brands" className="section-title">
+          Shop by brand
+        </h2>
+      </div>
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(132px,1fr))] gap-x-4 gap-y-8 rounded-[var(--radius-panel)] border border-card-border bg-plate px-4 py-8 shadow-[var(--shadow-card)]">
+        {brands.map((brand) => {
+          const src = productImage(brand.imageUrl)
+          return (
+            <li key={brand.name} className="flex justify-center">
+              <Link href={`/shop?brand=${encodeURIComponent(brand.name)}`} className="group flex flex-col items-center gap-3 text-center">
+                <span className="relative size-[clamp(104px,11vw,148px)] overflow-hidden rounded-full border border-card-border bg-well ring-navy ring-offset-4 transition-[box-shadow] group-hover:ring-2">
+                  {src && <Image src={src} alt="" fill sizes="148px" className="object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.06]" />}
+                </span>
+                <span>
+                  <span className="block text-[15px] font-semibold text-ink group-hover:text-navy">{brand.name}</span>
+                  <span className="text-[12.5px] text-ink-3">
+                    {brand.productCount} {brand.productCount === 1 ? 'product' : 'products'}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+/* ─── Product spotlights: the reference's big promo banners, made from real products ─── */
+
+function Spotlights({ products, brands }: { products: StorefrontProduct[]; brands: StorefrontBrand[] }) {
+  const picks = brands
+    .map((brand) =>
+      products.find((p) => p.brand === brand.name && p.imageUrl && p.description && p.variantCount > 1) ??
+      products.find((p) => p.brand === brand.name && p.imageUrl && p.description),
+    )
+    .filter((p): p is StorefrontProduct => !!p)
+    .slice(0, 2)
+  if (picks.length < 2) return null
+
+  return (
+    <section className="grid gap-4 md:grid-cols-2" aria-label="Product spotlights">
+      {picks.map((product, i) => {
+        const src = productImage(product.imageUrl)
+        const dark = i === 0
+        return (
+          <Link
+            key={product.id}
+            href={`/products/${product.id}`}
+            className={`group grid min-h-[300px] overflow-hidden rounded-[var(--radius-panel)] sm:grid-cols-[1.1fr_1fr] ${
+              dark ? 'bg-navy-deep text-on-navy' : 'border border-card-border bg-plate text-ink'
+            }`}
+          >
+            <div className="flex flex-col justify-between gap-6 p-7 sm:p-9">
+              <div>
+                <p className={`text-[13px] font-semibold ${dark ? 'text-on-navy-2' : 'text-navy-700'}`}>{product.brand}</p>
+                <h2 className="mt-2 text-[clamp(24px,2.4vw,32px)] font-semibold leading-[1.08] tracking-[-0.03em]">
+                  {product.name}
+                </h2>
+                <p className={`mt-3 line-clamp-3 text-[14.5px] leading-relaxed ${dark ? 'text-on-navy-2' : 'text-ink-3'}`}>
+                  {firstSentence(product.description)}
+                </p>
+              </div>
+              <span className={`btn btn-sm w-fit ${dark ? 'btn-light' : 'btn-primary'}`}>
+                View product
+                <IconArrowRight width={16} height={16} />
+              </span>
+            </div>
+            {src && (
+              <div className="relative min-h-[220px] bg-plate">
+                <Image
+                  src={src}
+                  alt=""
+                  fill
+                  sizes="(min-width: 768px) 24vw, 100vw"
+                  className="object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
+                />
+              </div>
+            )}
+          </Link>
+        )
+      })}
+    </section>
+  )
+}
+
+/* ─── Shared bits ─── */
+
+function ProductGrid({ products, prices }: { products: StorefrontProduct[]; prices: PriceBook | null }) {
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+      {products.map((product) => (
+        <li key={product.id} className="flex">
+          <ProductCard product={product} prices={prices} />
         </li>
       ))}
     </ul>
   )
+}
+
+function HomeSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading the store" className="flex flex-col gap-16">
+      <div className="grid gap-4 lg:grid-cols-[1.85fr_1fr]">
+        <div className="min-h-[460px] animate-pulse rounded-[var(--radius-panel)] bg-navy/90" />
+        <div className="grid gap-4">
+          <div className="min-h-[200px] animate-pulse rounded-[var(--radius-panel)] bg-plate" />
+          <div className="min-h-[200px] animate-pulse rounded-[var(--radius-panel)] bg-plate" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="aspect-[3/4] animate-pulse rounded-[var(--radius-card)] bg-plate" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Unavailable({ empty = false }: { empty?: boolean }) {
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-24 text-center">
+      <h1 className="text-[26px] font-semibold tracking-[-0.03em]">
+        {empty ? 'No products yet' : 'The store is taking a moment'}
+      </h1>
+      <p className="text-[15px] text-ink-3">
+        {empty
+          ? 'Products will appear here as soon as they are published.'
+          : 'We could not load the products just now. Please refresh the page in a minute.'}
+      </p>
+    </div>
+  )
+}
+
+/** Up to `count` products, taking turns between brands so one brand does not fill the row. */
+function roundRobin(products: StorefrontProduct[], count: number) {
+  const groups = new Map<string, StorefrontProduct[]>()
+  for (const product of products.filter((p) => p.imageUrl)) {
+    const key = product.brand ?? ''
+    groups.set(key, [...(groups.get(key) ?? []), product])
+  }
+  const queues = [...groups.values()].sort((a, b) => b.length - a.length)
+  const picked: StorefrontProduct[] = []
+  while (picked.length < count && queues.some((q) => q.length)) {
+    for (const queue of queues) {
+      const next = queue.shift()
+      if (next) picked.push(next)
+      if (picked.length === count) break
+    }
+  }
+  return picked
+}
+
+function firstSentence(text: string | null) {
+  if (!text) return ''
+  const clean = text.replace(/\s+/g, ' ').trim()
+  const match = clean.match(/^.{40,260}?[.!?](?=\s|$)/)
+  return match ? match[0] : clean.slice(0, 220)
+}
+
+function listNames(names: string[]) {
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+function slug(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 }

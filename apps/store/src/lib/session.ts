@@ -1,5 +1,6 @@
 import 'server-only'
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import { io } from 'next/cache'
 import { cookies } from 'next/headers'
 import type { AuthUser } from '@hans/shared'
 
@@ -47,7 +48,10 @@ function unseal(value: string): Session | null {
 
 export async function getSession(): Promise<Session | null> {
   const value = (await cookies()).get(COOKIE_NAME)?.value
-  return value ? unseal(value) : null
+  if (!value) return null
+  // The expiry check reads the clock: mark it as request-time work so prerendering stops here.
+  await io()
+  return unseal(value)
 }
 
 export async function createSession(token: string, user: AuthUser): Promise<void> {

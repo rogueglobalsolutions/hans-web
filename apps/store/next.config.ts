@@ -7,8 +7,36 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+// Product photos are served by hans-mobile-api from its host root (e.g. /assets/products/...).
+const apiOrigin = (() => {
+  try {
+    return new URL(process.env.API_URL ?? "http://localhost:5656/api");
+  } catch {
+    return new URL("http://localhost:5656/api");
+  }
+})();
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  images: {
+    remotePatterns: [
+      {
+        protocol: apiOrigin.protocol.replace(":", "") as "http" | "https",
+        hostname: apiOrigin.hostname,
+        port: apiOrigin.port,
+        pathname: "/assets/**",
+      },
+      {
+        protocol: apiOrigin.protocol.replace(":", "") as "http" | "https",
+        hostname: apiOrigin.hostname,
+        port: apiOrigin.port,
+        pathname: "/uploads/product-images/**",
+      },
+    ],
+    // Local development serves the API from localhost, which the optimizer refuses by default.
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
+    formats: ["image/avif", "image/webp"],
+  },
   partialPrefetching: true,
   // Shared types ship as TypeScript source from packages/shared.
   transpilePackages: ["@hans/shared"],
