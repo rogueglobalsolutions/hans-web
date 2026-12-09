@@ -58,20 +58,9 @@ const TRAINING_PAYMENT: Record<string, { label: string; tone: PillTone }> = {
   FAILED: { label: 'Failed', tone: 'stopped' },
 }
 
-/** There is no per-customer training endpoint, so read each training's enrollees and keep this person's. */
-async function loadTrainings(token: string, userId: string): Promise<TrainingRow[]> {
-  const trainings = await getJson<Training[]>('/api/trainings', token)
-  const lists = await Promise.all(
-    trainings.map((training) =>
-      getJson<Enrollment[]>(`/api/admin/trainings/${training.id}/enrollees`, token)
-        .then((enrollees) => enrollees.filter((e) => e.user?.id === userId || e.userId === userId))
-        .then((mine) => mine.map((enrollment) => ({ training, enrollment })))
-        .catch(() => [] as TrainingRow[]),
-    ),
-  )
-  return lists
-    .flat()
-    .sort((a, b) => new Date(b.training.scheduledAt ?? 0).getTime() - new Date(a.training.scheduledAt ?? 0).getTime())
+/** This person's paid training registrations, newest training first, past and cancelled included. */
+function loadTrainings(token: string, userId: string): Promise<TrainingRow[]> {
+  return getJson<TrainingRow[]>(`/api/admin/users/${userId}/trainings`, token)
 }
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {

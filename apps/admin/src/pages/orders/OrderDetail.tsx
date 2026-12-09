@@ -133,7 +133,7 @@ function ManualTrackingForm({
   )
 }
 
-type ConfirmKind = 'cancel' | 'refund' | 'cancellation-approve' | 'cancellation-decline' | 'archive'
+type ConfirmKind = 'cancel' | 'refund' | 'cancellation-approve' | 'cancellation-decline' | 'archive' | 'unarchive'
 
 function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps) {
   const [order, setOrder] = useState<AdminOrderDetail | null>(null)
@@ -244,6 +244,7 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
     'cancellation-decline': () =>
       postJson(`/api/admin/commerce/orders/${id}/cancellation/decline`, { note: 'Declined from Hans Web' }),
     archive: () => postJson(`/api/admin/commerce/orders/${id}/archive`, { note: 'Archived from Hans Web' }),
+    unarchive: () => postJson(`/api/admin/commerce/orders/${id}/unarchive`, { note: 'Unarchived from Hans Web' }),
   }
 
   const ask = (kind: ConfirmKind) => {
@@ -398,7 +399,7 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
       {archivedAt && (
         <div className="orders-banner-info" role="status">
           <strong>Archived {formatDate(archivedAt)}</strong>
-          Hidden from the Orders list and the dashboard counts. Turn on &ldquo;Show archived&rdquo; in Orders to find it again.
+          Hidden from the Orders list and the dashboard counts. Use Unarchive below to bring it back.
         </div>
       )}
 
@@ -654,21 +655,31 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
             >
               {actionLoading === 'duplicate' ? 'Copying…' : 'Duplicate as draft'}
             </button>
-            <button
-              type="button"
-              className="dash-filter-btn"
-              onClick={() => ask('archive')}
-              disabled={!canArchive}
-              title={
-                archivedAt
-                  ? 'This order is already archived'
-                  : canArchive
+            {archivedAt ? (
+              <button
+                type="button"
+                className="dash-filter-btn"
+                onClick={() => ask('unarchive')}
+                disabled={actionLoading === 'unarchive'}
+                title="Bring this order back to the Orders list"
+              >
+                Unarchive
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="dash-filter-btn"
+                onClick={() => ask('archive')}
+                disabled={!canArchive}
+                title={
+                  canArchive
                     ? 'Hide this order from the Orders list'
                     : 'Only delivered or cancelled orders can be archived'
-              }
-            >
-              {archivedAt ? 'Archived' : 'Archive'}
-            </button>
+                }
+              >
+                Archive
+              </button>
+            )}
           </div>
         </div>
         </div>
@@ -749,10 +760,19 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
                     shipping and the customer&rsquo;s own order history stay as they are.
                   </p>
                   <p className="dialog-hint">
-                    The admin cannot un-archive an order yet. You can still open it with &ldquo;Show archived&rdquo; in
-                    Orders.
+                    You can open it again with &ldquo;Show archived&rdquo; in Orders, and unarchive it from there.
                   </p>
                 </>
+              ),
+            },
+            unarchive: {
+              title: `Unarchive order ${order.orderNumber}?`,
+              label: 'Unarchive order',
+              busy: 'Unarchiving…',
+              body: (
+                <p className="dialog-copy">
+                  The order returns to the Orders list and counts on the dashboard again. Nothing else changes.
+                </p>
               ),
             },
           }

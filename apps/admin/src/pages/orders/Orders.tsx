@@ -263,6 +263,7 @@ function Orders({ token, userId }: OrdersProps) {
                               {mark === 'new' ? 'New' : 'Updated'}
                             </span>
                           )}
+                          {order.archivedAt && <span className="orders-archived-mark">Archived</span>}
                         </span>
                         <span className="orders-product-name">
                           {order.productName}

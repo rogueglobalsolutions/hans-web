@@ -46,6 +46,8 @@ export interface AdminOrderSummary {
   trackingUrl: string | null
   createdAt: string
   paidAt: string | null
+  /** Set while the order is archived; null once it is unarchived. Older API builds omit it. */
+  archivedAt?: string | null
   cancellationRequested: boolean
   cancellationRequestedAt: string | null
   cancellationRequestReason: string | null
@@ -79,16 +81,19 @@ export interface AdminOrderDetail extends AdminOrderSummary {
   shippingLabels: AdminShippingLabel[]
   /** Staff-only notes; present on the admin order endpoints. */
   adminNotes?: AdminOrderNote[]
-  /** Newest first. Archiving adds an entry with action "archive". */
+  /** Newest first. Archiving adds an entry with action "archive", unarchiving one with "unarchive". */
   statusHistory?: { id: string; action: string | null; note: string | null; createdAt: string }[]
 }
 
 /**
- * When the order was archived, or null. The API does not return `archivedAt`, so this reads the
- * "archive" entry the backend writes to the status history in the same transaction.
+ * When the order was archived, or null. Reads `archivedAt` from the API; an older API build that
+ * omits it falls back to the newest archive/unarchive entry in the status history.
  */
-export function archivedAtOf(order: AdminOrderDetail) {
-  return order.statusHistory?.find((entry) => entry.action === 'archive')?.createdAt ?? null
+export function archivedAtOf(order: AdminOrderSummary | AdminOrderDetail) {
+  if (order.archivedAt !== undefined) return order.archivedAt
+  const history = 'statusHistory' in order ? order.statusHistory : undefined
+  const latest = history?.find((entry) => entry.action === 'archive' || entry.action === 'unarchive')
+  return latest?.action === 'archive' ? latest.createdAt : null
 }
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {

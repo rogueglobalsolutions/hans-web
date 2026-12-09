@@ -48,16 +48,25 @@ export async function getJson<T>(path: string, token: string): Promise<T> {
   return json.data as T
 }
 
+/**
+ * A custom range as backend query params. The browser's time zone goes along so the backend counts
+ * each sale on the same calendar day this page draws it on (dailySeries labels days locally).
+ */
+function rangeParams(start: Date) {
+  return new URLSearchParams({
+    filterType: 'custom',
+    startDate: start.toISOString(),
+    endDate: new Date().toISOString(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  })
+}
+
 /** The last `days` days, today included, as backend query params. */
 export function lastDaysParams(days: number) {
   const start = new Date()
   start.setHours(0, 0, 0, 0)
   start.setDate(start.getDate() - (days - 1))
-  return new URLSearchParams({
-    filterType: 'custom',
-    startDate: start.toISOString(),
-    endDate: new Date().toISOString(),
-  })
+  return rangeParams(start)
 }
 
 export type ReportPeriod = 'week' | 'month' | '30d' | '90d'
@@ -77,7 +86,7 @@ export function periodParams(period: ReportPeriod) {
   start.setHours(0, 0, 0, 0)
   if (period === 'week') start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
   else start.setDate(1)
-  return new URLSearchParams({ filterType: 'custom', startDate: start.toISOString(), endDate: new Date().toISOString() })
+  return rangeParams(start)
 }
 
 function dayLabel(date: Date) {
