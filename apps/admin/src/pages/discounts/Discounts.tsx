@@ -3,6 +3,7 @@ import { IconClose, IconSearch, IconTrash } from '../products/shared'
 import { API_BASE_URL, authHeaders } from '../products/utils'
 import GradScale from '../../components/GradScale'
 import LedgerBand from '../../components/LedgerBand'
+import ConfirmDialog from '../../components/ConfirmDialog'
 import '../products/Products.css'
 
 interface DiscountsProps {
@@ -232,6 +233,8 @@ function Discounts({ token }: DiscountsProps) {
   const [search, setSearch] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<DiscountCode | null>(null)
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -276,8 +279,8 @@ function Discounts({ token }: DiscountsProps) {
   }
 
   const handleDelete = async (discount: DiscountCode) => {
-    if (!window.confirm(`Delete discount code ${discount.code}? This cannot be undone.`)) return
     setBusyId(discount.id)
+    setDeleteError('')
     try {
       const res = await fetch(`${API_BASE_URL}/api/discounts/${discount.id}`, {
         method: 'DELETE',
@@ -286,8 +289,10 @@ function Discounts({ token }: DiscountsProps) {
       const json = await res.json()
       if (!res.ok || !json.success) throw new Error(json.message || 'Failed to delete discount code')
       setDiscounts((prev) => prev.filter((d) => d.id !== discount.id))
+      setDeleting(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete discount code')
+      // Shown in the dialog, so a failed delete does not replace the whole list with an error.
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete discount code')
     } finally {
       setBusyId(null)
     }
@@ -419,7 +424,10 @@ function Discounts({ token }: DiscountsProps) {
                             className="products-icon-btn products-icon-btn-danger"
                             aria-label="Delete"
                             disabled={busyId === discount.id}
-                            onClick={() => handleDelete(discount)}
+                            onClick={() => {
+                              setDeleteError('')
+                              setDeleting(discount)
+                            }}
                           >
                             <IconTrash />
                           </button>
@@ -440,6 +448,28 @@ function Discounts({ token }: DiscountsProps) {
           onClose={() => setDialogOpen(false)}
           onCreated={(discount) => setDiscounts((prev) => [discount, ...prev])}
         />
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete code ${deleting.code}?`}
+          confirmLabel="Delete code"
+          busyLabel="Deleting…"
+          danger
+          busy={busyId === deleting.id}
+          error={deleteError}
+          onConfirm={() => handleDelete(deleting)}
+          onClose={() => setDeleting(null)}
+        >
+          <p className="dialog-copy">
+            Customers can no longer use {deleting.code} at checkout.
+            {deleting.usedCount > 0 &&
+              ` It has been redeemed ${deleting.usedCount} ${deleting.usedCount === 1 ? 'time' : 'times'}.`}
+          </p>
+          <p className="dialog-hint">
+            This cannot be undone. To stop it for now and keep its history, use Deactivate instead.
+          </p>
+        </ConfirmDialog>
       )}
     </>
   )

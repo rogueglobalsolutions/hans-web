@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { IconSearch, Pagination } from '../products/shared'
 import { API_BASE_URL, authHeaders, usePagedSearch } from '../products/utils'
 import Avatar from '../../components/Avatar'
@@ -26,6 +27,7 @@ function formatCurrency(amount: number) {
 }
 
 function Customers({ token }: CustomersProps) {
+  const navigate = useNavigate()
   const [customers, setCustomers] = useState<AdminCustomer[]>([])
   const [total, setTotal] = useState(0)
   const [hasMore, setHasMore] = useState(false)
@@ -149,7 +151,11 @@ function Customers({ token }: CustomersProps) {
               </thead>
               <tbody>
                 {customers.map((customer) => (
-                  <tr key={customer.id}>
+                  <tr
+                    key={customer.id}
+                    className="products-row-clickable"
+                    onClick={() => navigate(`/customers/${customer.id}`)}
+                  >
                     <td>
                       <span className="person-cell">
                         <Avatar name={customer.name} photoPath={customer.profilePicturePath} token={token} />

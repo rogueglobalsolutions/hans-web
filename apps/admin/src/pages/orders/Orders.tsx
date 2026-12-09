@@ -46,6 +46,8 @@ function Orders({ token, userId }: OrdersProps) {
   const { search, setSearch, debouncedSearch, page, setPage } = usePagedSearch()
   const { markFor, markSeen } = useOrderChangeMarks(orders)
   const [tabCounts, setTabCounts] = useState<Record<string, number>>({})
+  // Archived orders are hidden by the API unless asked for.
+  const [showArchived, setShowArchived] = useState(false)
 
   // Each tab's total, read with a one-row request per status.
   useEffect(() => {
@@ -54,6 +56,7 @@ function Orders({ token, userId }: OrdersProps) {
       STATUS_TABS.map(async (tab) => {
         const params = new URLSearchParams({ page: '1', limit: '1' })
         if (tab.key !== 'all') params.set('status', tab.key)
+        if (showArchived) params.set('includeArchived', 'true')
         const res = await fetch(`${API_BASE_URL}/api/admin/commerce/orders?${params.toString()}`, {
           headers: authHeaders(token),
         })
@@ -73,10 +76,10 @@ function Orders({ token, userId }: OrdersProps) {
     return () => {
       cancelled = true
     }
-  }, [token, selectedId])
+  }, [token, selectedId, showArchived])
 
   // Loading is derived from which request last finished, so the effect never sets state synchronously.
-  const requestKey = JSON.stringify([token, page, debouncedSearch, statusFilter])
+  const requestKey = JSON.stringify([token, page, debouncedSearch, statusFilter, showArchived])
   const loading = loadedKey !== requestKey
 
   useEffect(() => {
@@ -84,6 +87,7 @@ function Orders({ token, userId }: OrdersProps) {
     const params = new URLSearchParams({ page: String(page), limit: String(PAGE_LIMIT) })
     if (debouncedSearch) params.set('search', debouncedSearch)
     if (statusFilter !== 'all') params.set('status', statusFilter)
+    if (showArchived) params.set('includeArchived', 'true')
 
     fetch(`${API_BASE_URL}/api/admin/commerce/orders?${params.toString()}`, {
       headers: authHeaders(token),
@@ -108,7 +112,7 @@ function Orders({ token, userId }: OrdersProps) {
     return () => {
       cancelled = true
     }
-  }, [token, page, debouncedSearch, statusFilter, requestKey])
+  }, [token, page, debouncedSearch, statusFilter, showArchived, requestKey])
 
   if (selectedId) {
     return (
@@ -206,6 +210,17 @@ function Orders({ token, userId }: OrdersProps) {
               </button>
             ))}
           </div>
+          <label className="orders-archived-toggle">
+            <input
+              type="checkbox"
+              checked={showArchived}
+              onChange={(e) => {
+                setShowArchived(e.target.checked)
+                setPage(1)
+              }}
+            />
+            Show archived
+          </label>
         </div>
 
         {loading ? (

@@ -8,6 +8,8 @@ export interface AuthUser {
   fullName: string
   email: string
   role: string
+  /** E.164, e.g. +15551234567. Sessions saved before this field was read may not have it. */
+  phoneNumber?: string | null
 }
 
 interface LoginProps {

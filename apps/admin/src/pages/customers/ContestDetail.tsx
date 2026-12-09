@@ -1,29 +1,25 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import ConfirmDialog from '../../components/ConfirmDialog'
+import Pill from '../../components/Pill'
 import { IconArrowLeft } from '../products/shared'
-import { API_BASE_URL, authHeaders, resolveImageUrl } from '../products/utils'
+import { API_BASE_URL, authHeaders } from '../products/utils'
+import MediaViewer from '../../components/MediaViewer'
+import PrivateMedia from '../../components/PrivateMedia'
+import ContestActions from './ContestActions'
+import {
+  contestWeekState,
+  formatContestWeek,
+  resolveContestTie,
+  toggleContestLike,
+  type AdminContestEntry,
+  type ContestMedia,
+} from './contestUtils'
 import '../products/Products.css'
+import './Contest.css'
 
 interface ContestDetailProps {
   token: string
-}
-
-interface ContestMedia {
-  id: string
-  section: 'BEFORE' | 'AFTER'
-  filePath: string
-  fileType: string
-}
-
-interface AdminContestEntryDetail {
-  id: string
-  title: string
-  description: string
-  createdAt: string
-  media: ContestMedia[]
-  user: { id: string; fullName: string; email: string }
-  heartCount: number
-  hearted: boolean
 }
 
 function formatDateTime(value: string) {
@@ -36,106 +32,15 @@ function formatDateTime(value: string) {
   })
 }
 
-function IconClose() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <path d="M5 5l10 10M15 5 5 15" />
-    </svg>
-  )
-}
-
-function IconChevronLeft() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 4 6 10l6 6" />
-    </svg>
-  )
-}
-
-function IconChevronRight() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8 4l6 6-6 6" />
-    </svg>
-  )
-}
-
-function MediaModal({
-  items,
-  index,
-  onClose,
-  onNavigate,
-}: {
-  items: ContestMedia[]
-  index: number
-  onClose: () => void
-  onNavigate: (index: number) => void
-}) {
-  const item = items[index]
-  const url = resolveImageUrl(item.filePath)
-  const hasPrev = index > 0
-  const hasNext = index < items.length - 1
-
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-      if (e.key === 'ArrowLeft' && index > 0) onNavigate(index - 1)
-      if (e.key === 'ArrowRight' && index < items.length - 1) onNavigate(index + 1)
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose, onNavigate, index, items.length])
-
-  return (
-    <div className="contest-modal-overlay" onClick={onClose}>
-      <div className="contest-modal-content" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="contest-modal-close" aria-label="Close" onClick={onClose}>
-          <IconClose />
-        </button>
-
-        {hasPrev && (
-          <button
-            type="button"
-            className="contest-modal-nav contest-modal-nav-prev"
-            aria-label="Previous"
-            onClick={() => onNavigate(index - 1)}
-          >
-            <IconChevronLeft />
-          </button>
-        )}
-
-        {item.fileType === 'video' ? (
-          <video key={item.id} src={url ?? undefined} controls autoPlay />
-        ) : (
-          <img key={item.id} src={url ?? undefined} alt="" />
-        )}
-
-        {hasNext && (
-          <button
-            type="button"
-            className="contest-modal-nav contest-modal-nav-next"
-            aria-label="Next"
-            onClick={() => onNavigate(index + 1)}
-          >
-            <IconChevronRight />
-          </button>
-        )}
-
-        <p className="contest-modal-counter">
-          {index + 1} / {items.length}
-        </p>
-      </div>
-    </div>
-  )
-}
-
 function MediaGrid({
   title,
   items,
+  token,
   onSelect,
 }: {
   title: string
   items: ContestMedia[]
+  token: string
   onSelect: (item: ContestMedia) => void
 }) {
   if (items.length === 0) {
@@ -151,19 +56,11 @@ function MediaGrid({
     <div className="product-detail-section">
       <p className="product-detail-label">{title}</p>
       <div className="contest-media-grid">
-        {items.map((item) => {
-          const url = resolveImageUrl(item.filePath)
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className="contest-media-item"
-              onClick={() => onSelect(item)}
-            >
-              {item.fileType === 'video' ? <video src={url ?? undefined} /> : <img src={url ?? undefined} alt="" />}
-            </button>
-          )
-        })}
+        {items.map((item) => (
+          <button key={item.id} type="button" className="contest-media-item" onClick={() => onSelect(item)}>
+            <PrivateMedia path={item.filePath} token={token} video={item.fileType === 'video'} />
+          </button>
+        ))}
       </div>
     </div>
   )
@@ -172,13 +69,49 @@ function MediaGrid({
 function ContestDetail({ token }: ContestDetailProps) {
   const { entryId } = useParams<{ entryId: string }>()
   const navigate = useNavigate()
-  const [entry, setEntry] = useState<AdminContestEntryDetail | null>(null)
+  const [entry, setEntry] = useState<AdminContestEntry | null>(null)
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [activeMediaIndex, setActiveMediaIndex] = useState<number | null>(null)
+  const [version, setVersion] = useState(0)
+  const [liking, setLiking] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const [choosing, setChoosing] = useState(false)
+  const [resolving, setResolving] = useState(false)
+  const [resolveError, setResolveError] = useState('')
   // Loading is derived from which request last finished, so the effect never sets state synchronously.
-  const requestKey = JSON.stringify([token, entryId])
-  const loading = loadedKey !== requestKey
+  // A reload after an action keeps showing the entry instead of the loading card.
+  const requestKey = JSON.stringify([token, entryId, version])
+  const loading = loadedKey !== requestKey && entry?.id !== entryId
+
+  async function like() {
+    if (!entry) return
+    setLiking(true)
+    setActionError('')
+    try {
+      const { liked } = await toggleContestLike(token, entry.id)
+      setEntry({ ...entry, hearted: liked, heartCount: Math.max(entry.heartCount + (liked ? 1 : -1), 0) })
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not update the like')
+    } finally {
+      setLiking(false)
+    }
+  }
+
+  async function chooseWinner() {
+    if (!entry) return
+    setResolving(true)
+    setResolveError('')
+    try {
+      await resolveContestTie(token, entry.weekKey, entry.id)
+      setChoosing(false)
+      setVersion((v) => v + 1)
+    } catch (err) {
+      setResolveError(err instanceof Error ? err.message : 'Could not choose the winner')
+    } finally {
+      setResolving(false)
+    }
+  }
 
   useEffect(() => {
     if (!entryId) return
@@ -234,6 +167,7 @@ function ContestDetail({ token }: ContestDetailProps) {
           <div className="product-detail-main">
             <div className="products-card">
               <MediaGrid
+                token={token}
                 title="Before"
                 items={entry.media.filter((m) => m.section === 'BEFORE')}
                 onSelect={(item) => setActiveMediaIndex(entry.media.findIndex((m) => m.id === item.id))}
@@ -241,6 +175,7 @@ function ContestDetail({ token }: ContestDetailProps) {
             </div>
             <div className="products-card">
               <MediaGrid
+                token={token}
                 title="After"
                 items={entry.media.filter((m) => m.section === 'AFTER')}
                 onSelect={(item) => setActiveMediaIndex(entry.media.findIndex((m) => m.id === item.id))}
@@ -265,17 +200,59 @@ function ContestDetail({ token }: ContestDetailProps) {
               <p className="product-detail-label">Likes</p>
               <p className="product-detail-readonly">{entry.heartCount}</p>
             </div>
+
+            <div className="products-card product-detail-section">
+              <p className="product-detail-label">Contest week</p>
+              <p className="contest-detail-week">{formatContestWeek(entry.weekKey)}</p>
+              <div className="contest-detail-status">
+                <Pill tone={contestWeekState(entry.weekStatus).tone}>{contestWeekState(entry.weekStatus).label}</Pill>
+                <ContestActions
+                  entry={entry}
+                  liking={liking}
+                  disabled={liking}
+                  onLike={like}
+                  onChooseWinner={() => {
+                    setResolveError('')
+                    setChoosing(true)
+                  }}
+                />
+              </div>
+              {actionError && <p className="dialog-error">{actionError}</p>}
+            </div>
           </div>
         </div>
       ) : null}
 
       {entry && activeMediaIndex !== null && (
-        <MediaModal
-          items={entry.media}
+        <MediaViewer
+          token={token}
+          items={entry.media.map((m) => ({
+            id: m.id,
+            filePath: m.filePath,
+            video: m.fileType === 'video',
+            caption: m.section === 'BEFORE' ? 'Before' : 'After',
+          }))}
           index={activeMediaIndex}
           onClose={() => setActiveMediaIndex(null)}
           onNavigate={setActiveMediaIndex}
         />
+      )}
+
+      {entry && choosing && (
+        <ConfirmDialog
+          title="Choose this week's winner?"
+          confirmLabel="Choose winner"
+          busyLabel="Choosing…"
+          busy={resolving}
+          error={resolveError}
+          onConfirm={chooseWinner}
+          onClose={() => setChoosing(false)}
+        >
+          <p className="dialog-copy">
+            &ldquo;{entry.title}&rdquo; by {entry.user.fullName} becomes the winner for the week of{' '}
+            {formatContestWeek(entry.weekKey)}. The other tied entries lose the tie. This cannot be changed later.
+          </p>
+        </ConfirmDialog>
       )}
     </>
   )

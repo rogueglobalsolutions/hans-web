@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { IconArrowLeft, IconClose, IconProductPlaceholder, IconSearch, IconTrash } from '../../products/shared'
 import { hideBrokenImage, resolveImageUrl } from '../../products/utils'
 import DraftStatusScale from './DraftStatus'
@@ -14,6 +14,7 @@ import {
   type DraftOrder,
   type DraftQuote,
   type DraftShippingMethod,
+  type DuplicateSource,
   type LookupProduct,
 } from './shared'
 import '../../products/Products.css'
@@ -257,6 +258,53 @@ function ProductAdder({ token, onAdd }: { token: string; onAdd: (line: Omit<Line
   )
 }
 
+/* ── Duplicate an order into a new draft ────────────────────── */
+
+interface DuplicatePrefill {
+  customer: DraftCustomer | null
+  lines: Line[]
+  address: AddressForm
+  message: string
+}
+
+/**
+ * Turns a copied order into draft state with the same lookups the editor uses, so every line has
+ * today's price and stock. Draft orders are for active medical professionals only, and only active
+ * products can be added: anything else is left out and named in the message.
+ */
+async function loadDuplicate(token: string, source: DuplicateSource): Promise<DuplicatePrefill> {
+  const email = source.customer.email.trim().toLowerCase()
+  const customers = await draftsRequest<DraftCustomer[]>(token, `/lookup/customers?search=${encodeURIComponent(email)}`)
+  const customer = customers.find((c) => c.email.toLowerCase() === email) ?? null
+
+  const lines: Line[] = []
+  const missing: string[] = []
+  for (const item of source.items) {
+    const products = await draftsRequest<LookupProduct[]>(
+      token,
+      `/lookup/products?search=${encodeURIComponent(item.productName)}`,
+    )
+    const key = lineKey(item.productId, item.variantId)
+    const option = toOptions(products).find((o) => o.key === key)
+    const label = item.variantLabel ? `${item.productName} (${item.variantLabel})` : item.productName
+    if (!option) missing.push(label)
+    else if (!lines.some((l) => l.key === key)) lines.push({ ...option, quantity: Math.min(item.quantity, 999) })
+  }
+
+  const copied = toForm(source.shippingAddress)
+  const hasAddress = Object.values(copied).some(Boolean)
+  const address = hasAddress ? copied : customer ? toForm(customer.practiceAddress) : EMPTY_ADDRESS
+
+  const parts = [`Copied from order ${source.orderNumber}. Check it, then save or send.`]
+  if (!customer) {
+    parts.push(
+      `${source.customer.name} (${source.customer.email}) is not an active medical professional, so choose who this draft is for.`,
+    )
+  }
+  if (missing.length) parts.push(`Left out because they are no longer sold: ${missing.join(', ')}.`)
+  return { customer, lines, address, message: parts.join(' ') }
+}
+
 /* ── Editor ─────────────────────────────────────────────────── */
 
 function DraftEditor({ token, canSeeOrders }: DraftEditorProps) {
@@ -318,6 +366,20 @@ function DraftEditor({ token, canSeeOrders }: DraftEditorProps) {
   )
   const loading = loaded.loading && !draft
   const loadError = draft ? '' : (loaded.error ?? '')
+
+  // "Duplicate as draft" on an order opens this page with the order in router state.
+  const location = useLocation()
+  const duplicate = isNew ? ((location.state as { duplicate?: DuplicateSource } | null)?.duplicate ?? null) : null
+  const prefill = useRemote(
+    duplicate ? `duplicate:${duplicate.orderNumber}` : null,
+    () => loadDuplicate(token, duplicate!),
+    (copy) => {
+      setCustomer(copy.customer)
+      setLines(copy.lines)
+      setAddress(copy.address)
+      setNotice(copy.message)
+    },
+  )
 
   const payload = useMemo(
     () => buildPayload(customer, lines, address, shippingMethod, notes),
@@ -498,7 +560,14 @@ function DraftEditor({ token, canSeeOrders }: DraftEditorProps) {
       </div>
 
       {actionError && <div className="orders-banner-error">{actionError}</div>}
-      {notice && <div className="draft-notice">{notice}</div>}
+      {prefill.error && (
+        <div className="orders-banner-error">Could not copy order {duplicate?.orderNumber}: {prefill.error}</div>
+      )}
+      {prefill.loading ? (
+        <div className="draft-notice">Copying order {duplicate?.orderNumber}&hellip;</div>
+      ) : (
+        notice && <div className="draft-notice">{notice}</div>
+      )}
 
       <div className="product-detail-grid">
         <div className="product-detail-main">

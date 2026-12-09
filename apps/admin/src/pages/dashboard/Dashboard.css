@@ -536,31 +536,6 @@
   }
 }
 
-.dash-sample-tag {
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--warn);
-  background: var(--warn-tint);
-  border-radius: 999px;
-  padding: 4px 10px;
-}
-
-.dash-live {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--ink-3);
-  padding: 0 6px;
-}
-
-.dash-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--good);
-}
-
 /* Cards */
 
 .dash-card {
@@ -652,22 +627,21 @@
   background: var(--good-tint);
 }
 
-.dash-home-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+.dash-stat-delta.down {
+  color: var(--crimson-deep);
+  background: var(--crimson-tint);
+}
+
+.dash-stat-delta.flat {
+  color: var(--ink-3);
+  background: var(--plate-2);
+  padding-left: 7px;
 }
 
 .dash-period {
   font-size: 13px;
   color: var(--ink-3);
   padding-left: 4px;
-}
-
-.dash-tasks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 32px;
 }
 
 .dash-chart {
@@ -793,81 +767,19 @@
   color: var(--ink-4);
 }
 
-.dash-chart-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  font-size: 12px;
+.dash-chart-axis.dash-chart-axis-inline {
+  margin: 0;
+}
+
+.dash-chart-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 13px;
   color: var(--ink-3);
-}
-
-.dash-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.dash-legend-swatch {
-  width: 14px;
-  height: 0;
-  border-top: 2px solid var(--navy);
-
-  &.previous {
-    border-top: 2px dashed var(--ink-4);
-  }
-}
-
-.dash-guides .dash-card-head {
-  margin-bottom: 8px;
-}
-
-.dash-task {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 16px 0 0;
-  border-top: 1px solid var(--rule);
-
-  h3 {
-    font-size: 14px;
-  }
-
-  p {
-    font-size: 13px;
-    color: var(--ink-3);
-    max-width: 60ch;
-  }
-
-  .dash-filter-btn {
-    margin-top: 8px;
-  }
-}
-
-.dash-task-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 4px;
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--navy);
-}
-
-.dash-progress {
-  position: relative;
-  width: 120px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--navy-tint);
-  overflow: hidden;
-
-  span {
-    position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: inherit;
-    background: var(--navy-fill);
-  }
+  pointer-events: none;
 }
 
 /* Navy panel: a section that owns the page's key figure (draft total, product stock). */
@@ -1173,13 +1085,6 @@
 .navy-panel label.navy-panel-caption {
   display: block;
   margin-bottom: 6px;
-}
-
-@media (max-width: 760px) {
-  .dash-tasks {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 16px;
-  }
 }
 
 /* Not built yet: grayed out, not clickable, with a small "Soon" tag. */

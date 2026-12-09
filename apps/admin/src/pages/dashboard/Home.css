@@ -1,0 +1,206 @@
+/* Home: live figures, the sales chart, then what needs doing. */
+
+.home-error {
+  margin: -6px 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--crimson-deep);
+  background: var(--crimson-tint);
+}
+
+.home-chart-card {
+  margin-bottom: 16px;
+}
+
+.home-chart-placeholder {
+  display: grid;
+  place-items: center;
+  height: 250px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.home-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.home-empty {
+  padding: 28px 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--ink-3);
+}
+
+.home-orders-card .dash-card-head {
+  align-items: center;
+}
+
+.home-orders-table {
+  th:first-child,
+  td:first-child {
+    width: 23%;
+  }
+
+  th:nth-child(3),
+  td:nth-child(3) {
+    width: 17%;
+  }
+
+  th:nth-child(4),
+  td:nth-child(4) {
+    width: 14%;
+  }
+
+  th:last-child,
+  td:last-child {
+    width: 26%;
+  }
+
+  .num {
+    text-align: right;
+  }
+}
+
+.home-order-number {
+  font-weight: 550;
+  color: var(--ink);
+}
+
+/* Needs attention: one row per queue, the count turns crimson when something waits. */
+.home-attention,
+.home-stock {
+  list-style: none;
+  margin: -6px 0 0;
+  padding: 0;
+}
+
+.home-attention li + li,
+.home-stock li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.home-attention-row,
+.home-stock-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 6px;
+  margin: 0 -6px;
+  box-sizing: content-box;
+  font-size: 13.5px;
+  text-align: left;
+  color: var(--ink-2);
+  background: none;
+  border: none;
+  border-radius: var(--r-sm);
+}
+
+button.home-attention-row,
+button.home-stock-row {
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ink);
+    background: var(--navy-wash);
+  }
+}
+
+.home-attention-row > span:first-child {
+  flex: 1;
+}
+
+.home-attention-value {
+  min-width: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  background: var(--plate-2);
+  border-radius: 999px;
+  padding: 0 8px;
+
+  &.alert {
+    color: #fff;
+    background: var(--crimson-fill);
+  }
+}
+
+.home-stock-thumb {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--rule);
+  background: var(--plate-2);
+  color: var(--ink-4);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.home-stock-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.home-stock-qty {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--warn);
+
+  &.out {
+    color: var(--crimson-deep);
+  }
+}
+
+.home-more {
+  margin-top: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--navy);
+  background: none;
+  border: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (max-width: 1100px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

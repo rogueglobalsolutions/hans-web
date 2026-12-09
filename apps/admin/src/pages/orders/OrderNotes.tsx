@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import ConfirmDialog from '../../components/ConfirmDialog'
 import { API_BASE_URL, authHeaders, formatDate, type AdminOrderNote } from './utils'
 
 interface OrderNotesProps {
@@ -20,6 +21,8 @@ function OrderNotes({ token, orderId, userId, initialNotes, customerNote }: Orde
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [confirmingNote, setConfirmingNote] = useState<AdminOrderNote | null>(null)
+  const [deleteError, setDeleteError] = useState('')
 
   const handleAdd = async (e: FormEvent) => {
     e.preventDefault()
@@ -45,9 +48,8 @@ function OrderNotes({ token, orderId, userId, initialNotes, customerNote }: Orde
   }
 
   const handleDelete = async (noteId: string) => {
-    if (!window.confirm('Delete this note?')) return
     setDeletingId(noteId)
-    setError('')
+    setDeleteError('')
     try {
       const res = await fetch(`${API_BASE_URL}/api/admin/commerce/orders/${orderId}/notes/${noteId}`, {
         method: 'DELETE',
@@ -56,8 +58,9 @@ function OrderNotes({ token, orderId, userId, initialNotes, customerNote }: Orde
       const json = await res.json()
       if (!res.ok || !json.success) throw new Error(json.message || 'Failed to delete note')
       setNotes((current) => current.filter((note) => note.id !== noteId))
+      setConfirmingNote(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete note')
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete note')
     } finally {
       setDeletingId(null)
     }
@@ -109,7 +112,10 @@ function OrderNotes({ token, orderId, userId, initialNotes, customerNote }: Orde
                   <button
                     type="button"
                     className="order-note-delete"
-                    onClick={() => handleDelete(note.id)}
+                    onClick={() => {
+                      setDeleteError('')
+                      setConfirmingNote(note)
+                    }}
                     disabled={deletingId === note.id}
                   >
                     {deletingId === note.id ? 'Deleting…' : 'Delete'}
@@ -120,6 +126,22 @@ function OrderNotes({ token, orderId, userId, initialNotes, customerNote }: Orde
             </li>
           ))}
         </ul>
+      )}
+
+      {confirmingNote && (
+        <ConfirmDialog
+          title="Delete this note?"
+          confirmLabel="Delete note"
+          busyLabel="Deleting…"
+          danger
+          busy={deletingId === confirmingNote.id}
+          error={deleteError}
+          onConfirm={() => handleDelete(confirmingNote.id)}
+          onClose={() => setConfirmingNote(null)}
+        >
+          <p className="dialog-copy order-note-quote">{confirmingNote.body}</p>
+          <p className="dialog-hint">Other staff will no longer see it. This cannot be undone.</p>
+        </ConfirmDialog>
       )}
     </div>
   )

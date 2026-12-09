@@ -1,0 +1,154 @@
+/* Analytics: the sales report, order mix and best sellers for one period. */
+
+.analytics-error {
+  margin: -6px 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--crimson-deep);
+  background: var(--crimson-tint);
+}
+
+.analytics-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: opacity 160ms var(--ease-out);
+
+  .dash-stats-row {
+    margin-bottom: 0;
+  }
+
+  .ledger-band {
+    margin: 0;
+  }
+}
+
+.analytics-stale {
+  opacity: 0.55;
+}
+
+.analytics-empty {
+  padding: 28px 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--ink-3);
+}
+
+.analytics-top {
+  list-style: none;
+  margin: -6px 0 0;
+  padding: 0;
+
+  li + li {
+    border-top: 1px solid var(--rule);
+  }
+}
+
+.analytics-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 6px;
+  font-size: 13.5px;
+  text-align: left;
+  color: var(--ink-2);
+  background: none;
+  border: none;
+  border-radius: var(--r-sm);
+}
+
+button.analytics-row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--navy-wash);
+  }
+}
+
+.analytics-rank {
+  width: 20px;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-4);
+}
+
+.analytics-thumb {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--rule);
+  background: var(--plate-2);
+  color: var(--ink-4);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.analytics-product {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.analytics-product-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* One hue for magnitude: the bar is the value relative to the top seller. */
+.analytics-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--plate-2);
+
+  span {
+    display: block;
+    height: 100%;
+    min-width: 4px;
+    border-radius: 3px;
+    background: var(--series-1);
+  }
+}
+
+.analytics-figures {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  width: 120px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-primary {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.analytics-secondary {
+  font-size: 12px;
+  color: var(--ink-3);
+}

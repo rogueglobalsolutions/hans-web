@@ -1,0 +1,81 @@
+/* Finance: net sales owns the page in the navy panel; the tiles and chart explain it. */
+
+.finance-error {
+  margin: -6px 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--crimson-deep);
+  background: var(--crimson-tint);
+}
+
+.finance-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: opacity 160ms var(--ease-out);
+}
+
+.finance-stale {
+  opacity: 0.55;
+}
+
+.finance-top {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 1.5fr);
+  gap: 16px;
+}
+
+.products-card.navy-panel.finance-net {
+  padding: 22px 24px;
+}
+
+.finance-net .navy-panel-total {
+  margin-bottom: 8px;
+}
+
+.finance-net-compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 20px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.74);
+
+  /* On navy the delta is a white chip; the arrow carries the direction. */
+  .dash-stat-delta {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+  }
+}
+
+.finance-lines {
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+
+  .finance-lines-total {
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.28);
+    color: #fff;
+    font-weight: 600;
+  }
+}
+
+.finance-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1000px) {
+  .finance-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .finance-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

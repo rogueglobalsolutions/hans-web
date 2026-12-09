@@ -1,4 +1,4 @@
-import { useMemo, useState, type PointerEvent, type ReactElement } from 'react'
+import { useMemo, useState, type ReactElement } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { AuthUser } from '../auth/Login'
 import Orders from '../orders/Orders'
@@ -11,12 +11,23 @@ import Customers from '../customers/Customers'
 import Segments from '../customers/Segments'
 import TrainingParticipants from '../customers/TrainingParticipants'
 import ContestDetail from '../customers/ContestDetail'
+import GalleryDetail from '../customers/GalleryDetail'
 import Discounts from '../discounts/Discounts'
 import Verifications from '../verifications/Verifications'
 import VerificationDetail from '../verifications/VerificationDetail'
 import Trainings from '../trainings/Trainings'
 import TrainingDetail from '../trainings/TrainingDetail'
 import TrainingForm from '../trainings/TrainingForm'
+import RegisteredUsers from '../customers/RegisteredUsers'
+import Finance from '../finance/Finance'
+import Home from './Home'
+import CustomerDetail from '../customers/CustomerDetail'
+import Analytics from '../analytics/Analytics'
+import Appointments from '../appointments/Appointments'
+import AppointmentDetail from '../appointments/AppointmentDetail'
+import Notifications from '../notifications/Notifications'
+import Settings from '../settings/Settings'
+import AbandonedCheckouts from '../orders/AbandonedCheckouts'
 import { useRemote } from '../orders/drafts/useRemote'
 import { API_BASE_URL, authHeaders } from '../products/utils'
 import hansLogo from '../../assets/hans-logo.png'
@@ -27,6 +38,7 @@ interface DashboardProps {
   user: AuthUser
   token: string
   onLogout: () => void
+  onUserUpdate: (change: Partial<AuthUser>) => void
 }
 
 interface NavChild {
@@ -44,6 +56,8 @@ interface NavItem {
   icon: ReactElement
   /** Shows the live count of orders that need attention. */
   showAttention?: boolean
+  /** Shows the live count of appointment requests waiting for review. */
+  badge?: 'appointments'
   soon?: boolean
   children?: NavChild[]
 }
@@ -172,6 +186,15 @@ function IconTrainings() {
   )
 }
 
+function IconCalendar() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4.5" width="14" height="12.5" rx="1.5" />
+      <path d="M3 8.5h14M7 3v3M13 3v3" />
+    </svg>
+  )
+}
+
 function IconChevron() {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -197,14 +220,6 @@ function IconLogout() {
   )
 }
 
-function IconArrowUp() {
-  return (
-    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" />
-    </svg>
-  )
-}
-
 interface NavGroup {
   heading: string
   items: NavItem[]
@@ -223,7 +238,7 @@ const NAV_GROUPS: NavGroup[] = [
         children: [
           { label: 'Drafts', path: '/orders/drafts' },
           { label: 'Shipping Labels', path: '/orders/shipping-labels', soon: true },
-          { label: 'Abandoned Checkouts', path: '/orders/abandoned-checkouts', soon: true },
+          { label: 'Abandoned Checkouts', path: '/orders/abandoned-checkouts' },
         ],
       },
       {
@@ -241,11 +256,13 @@ const NAV_GROUPS: NavGroup[] = [
         path: '/customers',
         icon: <IconCustomers />,
         children: [
+          { label: 'Registered users', path: '/customers/registered' },
           { label: 'Verifications', path: '/customers/verifications', badge: 'verifications' },
           { label: 'Segments', path: '/customers/segments' },
         ],
       },
       { label: 'Trainings', path: '/trainings', icon: <IconTrainings /> },
+      { label: 'Appointments', path: '/appointments', icon: <IconCalendar />, badge: 'appointments' },
     ],
   },
   {
@@ -259,6 +276,7 @@ const NAV_GROUPS: NavGroup[] = [
         children: [{ label: 'Automations', path: '/marketing/automations', soon: true }],
       },
       { label: 'Discounts', path: '/discounts', icon: <IconDiscounts /> },
+      { label: 'Push notifications', path: '/notifications', icon: <IconBell /> },
       { label: 'Content', path: '/content', icon: <IconContent />, soon: true },
     ],
   },
@@ -266,8 +284,8 @@ const NAV_GROUPS: NavGroup[] = [
     heading: 'Store',
     items: [
       { label: 'Markets', path: '/markets', icon: <IconMarkets />, soon: true },
-      { label: 'Finance', path: '/finance', icon: <IconFinance />, soon: true },
-      { label: 'Analytics', path: '/analytics', icon: <IconAnalytics />, soon: true },
+      { label: 'Finance', path: '/finance', icon: <IconFinance /> },
+      { label: 'Analytics', path: '/analytics', icon: <IconAnalytics /> },
       { label: 'Online Store', path: '/online-store', icon: <IconStore />, soon: true },
     ],
   },
@@ -275,8 +293,11 @@ const NAV_GROUPS: NavGroup[] = [
 
 const NAV_FOOTER: NavItem[] = [
   { label: 'Apps', path: '/apps', icon: <IconApps />, soon: true },
-  { label: 'Settings', path: '/settings', icon: <IconSettings />, soon: true },
+  { label: 'Settings', path: '/settings', icon: <IconSettings /> },
 ]
+
+// Sales reps get their own profile and password, nothing else in the footer.
+const SALES_REP_FOOTER: NavItem[] = NAV_FOOTER.filter((item) => item.path === '/settings')
 
 const NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((group) => group.items), ...NAV_FOOTER]
 
@@ -284,221 +305,34 @@ const NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((group) => group.items), ...
 const SALES_REP_NAV: NavItem[] = [{ label: 'Draft orders', path: '/orders/drafts', icon: <IconOrders /> }]
 const SALES_REP_GROUPS: NavGroup[] = [{ heading: 'Main menu', items: SALES_REP_NAV }]
 
-// Sample figures only: the Home dashboard is not wired to live analytics yet.
-const SESSIONS_CURRENT = [30, 45, 40, 55, 90, 130, 95, 70, 55, 50, 65, 100, 150, 115, 80, 70, 65, 95, 190, 140, 155, 210, 130, 105]
-const SESSIONS_PREVIOUS = [50, 55, 60, 58, 65, 70, 80, 75, 70, 68, 72, 78, 85, 90, 95, 88, 80, 85, 100, 110, 105, 95, 90, 85]
-const CHART_START = new Date(2025, 8, 6)
-const CHART_DAYS = 30
-
-function pointDate(index: number) {
-  const date = new Date(CHART_START)
-  date.setDate(date.getDate() + Math.round((index * CHART_DAYS) / (SESSIONS_CURRENT.length - 1)))
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
-const CHART_MAX = 250
-const CHART_GRID = [0, 50, 100, 150, 200, 250]
-
-function chartY(value: number, height: number) {
-  return height - (value / CHART_MAX) * height
-}
-
-function buildPath(values: number[], width: number, height: number) {
-  const step = width / (values.length - 1)
-  return values.map((v, i) => `${i === 0 ? 'M' : 'L'}${(i * step).toFixed(1)},${chartY(v, height).toFixed(1)}`).join(' ')
-}
-
-function SessionsChart() {
-  const width = 720
-  const height = 220
-  const points = SESSIONS_CURRENT.length
-  const [hover, setHover] = useState<number | null>(null)
-
-  const handleMove = (event: PointerEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    const ratio = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1)
-    setHover(Math.round(ratio * (points - 1)))
-  }
-
-  const hoverX = hover == null ? 0 : (hover / (points - 1)) * 100
-  const hoverY = hover == null ? 0 : (chartY(SESSIONS_CURRENT[hover], height) / height) * 100
-
-  return (
-    <section className="dash-card dash-chart-card">
-      <div className="dash-card-head">
-        <div>
-          <h2>Sessions over time</h2>
-          <p className="dash-card-sub">Daily store sessions, compared with the previous period</p>
-        </div>
-        <div className="dash-chart-legend">
-          <span className="dash-legend-item">
-            <span className="dash-legend-swatch current" />
-            Sep 6&ndash;Oct 6, 2025
-          </span>
-          <span className="dash-legend-item">
-            <span className="dash-legend-swatch previous" />
-            Aug 6&ndash;Sep 5, 2025
-          </span>
-        </div>
-      </div>
-
-      <div className="dash-chart">
-        <div className="dash-chart-yaxis" aria-hidden="true">
-          {[...CHART_GRID].reverse().map((v) => (
-            <span key={v}>{v}</span>
-          ))}
-        </div>
-        <div
-          className="dash-chart-plot"
-          onPointerMove={handleMove}
-          onPointerLeave={() => setHover(null)}
-          role="img"
-          aria-label="Sample sessions chart: sessions rose from 30 to a peak of 210 over the period"
-        >
-          <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="dash-chart-svg" aria-hidden="true">
-            <defs>
-              <linearGradient id="dash-area" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" style={{ stopColor: 'var(--series-1)' }} stopOpacity="0.24" />
-                <stop offset="100%" style={{ stopColor: 'var(--series-1)' }} stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {CHART_GRID.map((v) => (
-              <line key={v} x1="0" y1={chartY(v, height)} x2={width} y2={chartY(v, height)} className="dash-chart-grid" />
-            ))}
-            <path d={buildPath(SESSIONS_PREVIOUS, width, height)} className="dash-chart-line-previous" fill="none" />
-            <path
-              d={`${buildPath(SESSIONS_CURRENT, width, height)} L${width},${height} L0,${height} Z`}
-              fill="url(#dash-area)"
-            />
-            <path d={buildPath(SESSIONS_CURRENT, width, height)} className="dash-chart-line-current" fill="none" />
-          </svg>
-
-          {hover != null && (
-            <>
-              <span className="dash-chart-guide" style={{ left: `${hoverX}%` }} />
-              <span className="dash-chart-dot" style={{ left: `${hoverX}%`, top: `${hoverY}%` }} />
-              <span
-                className={`dash-chart-tip${hoverX > 80 ? ' flip' : ''}`}
-                style={{ left: `${hoverX}%`, top: `${hoverY}%` }}
-              >
-                <span className="dash-chart-tip-date">{pointDate(hover)}</span>
-                <span className="dash-chart-tip-value">{SESSIONS_CURRENT[hover]} sessions</span>
-                <span className="dash-chart-tip-prev">Previous: {SESSIONS_PREVIOUS[hover]}</span>
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-      <div className="dash-chart-axis" aria-hidden="true">
-        {[0, 6, 12, 18, 23].map((i) => (
-          <span key={i}>{pointDate(i)}</span>
-        ))}
-      </div>
-    </section>
-  )
-}
-
 const WIDE_CONTENT_PATHS = new Set([
   '/orders',
   '/orders/drafts',
+  '/orders/abandoned-checkouts',
   '/products',
   '/products/collections',
   '/products/inventory',
   '/customers',
   '/customers/segments',
   '/customers/segments/contest',
+  '/customers/segments/gallery',
   '/discounts',
   '/customers/verifications',
+  '/customers/registered',
   '/trainings',
+  '/appointments',
 ])
 
 function isWideContentPath(pathname: string) {
   if (WIDE_CONTENT_PATHS.has(pathname)) return true
   if (pathname.startsWith('/customers/segments/contest/')) return false
+  if (pathname.startsWith('/customers/segments/gallery/')) return false
   return pathname.startsWith('/customers/segments/')
 }
 
 function findActiveItem(pathname: string, items: NavItem[] = NAV_ITEMS) {
   return items.find((item) =>
     item.path === '/' ? pathname === '/' : pathname === item.path || pathname.startsWith(`${item.path}/`),
-  )
-}
-
-const HOME_STATS = [
-  { label: 'Sessions', value: '851', delta: '36%', note: 'vs. 626 last period' },
-  { label: 'Total sales', value: 'AED 5,910', delta: '12%', note: 'vs. AED 5,277' },
-  { label: 'Orders', value: '3', delta: '50%', note: 'vs. 2 last period' },
-  { label: 'Conversion rate', value: '0.35%', delta: '9%', note: 'vs. 0.32%' },
-]
-
-function HomeContent() {
-  return (
-    <>
-      <div className="dash-content-header">
-        <h1>Home</h1>
-        <div className="dash-filters">
-          <span className="dash-sample-tag" title="These figures are placeholders, not live store data">
-            Sample data
-          </span>
-          <span className="dash-live">
-            <span className="dash-live-dot" />
-            0 live visitors
-          </span>
-          <span className="dash-period">Last 30 days · All channels</span>
-        </div>
-      </div>
-
-      <div className="dash-stats-row">
-        {HOME_STATS.map((stat) => (
-          <section key={stat.label} className="dash-card dash-stat">
-            <p className="dash-stat-label">{stat.label}</p>
-            <p className="dash-stat-value">{stat.value}</p>
-            <p className="dash-stat-foot">
-              {stat.delta && (
-                <span className="dash-stat-delta up">
-                  <IconArrowUp />
-                  {stat.delta}
-                </span>
-              )}
-              <span>{stat.note}</span>
-            </p>
-          </section>
-        ))}
-      </div>
-
-      <div className="dash-home-grid">
-        <SessionsChart />
-
-        <section className="dash-card dash-guides">
-          <div className="dash-card-head">
-            <h2>Guides</h2>
-            <p className="dash-card-sub">Guided tasks are coming soon</p>
-          </div>
-          <div className="dash-tasks">
-            <div className="dash-task">
-              <h3>Improve your conversion rate</h3>
-              <p>Increase the percentage of visitors who purchase something from your store.</p>
-              <div className="dash-task-progress">
-                <span className="dash-progress" role="progressbar" aria-valuemin={0} aria-valuemax={4} aria-valuenow={1} aria-label="Guide progress">
-                  <span style={{ width: '25%' }} />
-                </span>
-                <span>1 of 4 tasks complete</span>
-              </div>
-              <button type="button" className="dash-filter-btn" disabled title="Guides are not available yet">
-                Resume guide
-              </button>
-            </div>
-            <div className="dash-task">
-              <h3>Get your first 10 sales</h3>
-              <p>Consider the opportunities below to get more visitors to your website and start making sales.</p>
-              <button type="button" className="dash-filter-btn" disabled title="Guides are not available yet">
-                View tasks
-              </button>
-            </div>
-          </div>
-        </section>
-      </div>
-    </>
   )
 }
 
@@ -526,7 +360,7 @@ function PlaceholderContent() {
   )
 }
 
-function Dashboard({ user, token, onLogout }: DashboardProps) {
+function Dashboard({ user, token, onLogout, onUserUpdate }: DashboardProps) {
   const location = useLocation()
   const navigate = useNavigate()
   const isSalesRep = user.role === 'SALES_REP'
@@ -560,6 +394,16 @@ function Dashboard({ user, token, onLogout }: DashboardProps) {
     return res.ok && json.success && Array.isArray(json.data) ? json.data.length : 0
   })
   const pendingCount = pendingReviews.data ?? 0
+
+  // Appointment requests waiting for review, shown next to Appointments.
+  const pendingAppointments = useRemote(isSalesRep ? null : `pending-appointments:${token}:${location.pathname}`, async () => {
+    const res = await fetch(`${API_BASE_URL}/api/admin/appointments`, { headers: authHeaders(token) })
+    const json = await res.json()
+    return res.ok && json.success && Array.isArray(json.data)
+      ? json.data.filter((a: { status: string }) => a.status === 'PENDING').length
+      : 0
+  })
+  const appointmentCount = pendingAppointments.data ?? 0
 
   const [openMenus, setOpenMenus] = useState<Set<string>>(() => {
     const current = findActiveItem(location.pathname, navItems)
@@ -611,6 +455,11 @@ function Dashboard({ user, token, onLogout }: DashboardProps) {
                 <span className="dash-nav-icon">{item.icon}</span>
                 <span className="dash-nav-label">{item.label}</span>
                 {item.soon && <span className="dash-nav-soon">Soon</span>}
+                {item.badge === 'appointments' && appointmentCount > 0 && (
+                  <span className="dash-nav-badge" aria-label={`${appointmentCount} waiting for review`} title="Waiting for review">
+                    {appointmentCount}
+                  </span>
+                )}
                 {item.showAttention && attentionCount > 0 && (
                   <span className="dash-nav-badge" aria-label={`${attentionCount} need attention`} title="Cancellation requests">
                     {attentionCount}
@@ -652,8 +501,7 @@ function Dashboard({ user, token, onLogout }: DashboardProps) {
         </nav>
 
         <div className="dash-sidebar-footer">
-          {!isSalesRep &&
-            NAV_FOOTER.map((item) => (
+          {(isSalesRep ? SALES_REP_FOOTER : NAV_FOOTER).map((item) => (
               <button
                 key={item.path}
                 type="button"
@@ -701,13 +549,23 @@ function Dashboard({ user, token, onLogout }: DashboardProps) {
             <Routes>
               <Route path="/orders/drafts" element={<Drafts token={token} canSeeAll={false} />} />
               <Route path="/orders/drafts/:draftId" element={<DraftEditor token={token} canSeeOrders={false} />} />
+              <Route path="/settings" element={<Settings user={user} token={token} onUserUpdate={onUserUpdate} />} />
               <Route path="*" element={<Navigate to="/orders/drafts" replace />} />
             </Routes>
           ) : (
           <Routes>
-            <Route path="/" element={<HomeContent />} />
+            <Route path="/" element={<Home token={token} />} />
+            <Route path="/finance" element={<Finance token={token} />} />
+            <Route path="/customers/registered" element={<RegisteredUsers token={token} />} />
+            <Route path="/customers/:customerId" element={<CustomerDetail token={token} />} />
+            <Route path="/analytics" element={<Analytics token={token} />} />
+            <Route path="/appointments" element={<Appointments token={token} />} />
+            <Route path="/appointments/:appointmentId" element={<AppointmentDetail token={token} />} />
+            <Route path="/notifications" element={<Notifications token={token} />} />
+            <Route path="/settings" element={<Settings user={user} token={token} onUserUpdate={onUserUpdate} />} />
             <Route path="/orders/drafts" element={<Drafts token={token} canSeeAll />} />
             <Route path="/orders/drafts/:draftId" element={<DraftEditor token={token} canSeeOrders />} />
+            <Route path="/orders/abandoned-checkouts" element={<AbandonedCheckouts token={token} />} />
             <Route path="/orders" element={<Orders token={token} userId={user.id} />} />
             <Route path="/products" element={<Products token={token} />} />
             <Route path="/products/collections" element={<Collections token={token} />} />
@@ -716,6 +574,8 @@ function Dashboard({ user, token, onLogout }: DashboardProps) {
             <Route path="/customers/segments" element={<Segments token={token} />} />
             <Route path="/customers/segments/contest" element={<Segments token={token} />} />
             <Route path="/customers/segments/contest/:entryId" element={<ContestDetail token={token} />} />
+            <Route path="/customers/segments/gallery" element={<Segments token={token} />} />
+            <Route path="/customers/segments/gallery/:entryId" element={<GalleryDetail token={token} />} />
             <Route path="/customers/segments/:trainingId" element={<TrainingParticipants token={token} />} />
             <Route path="/discounts" element={<Discounts token={token} />} />
             <Route path="/customers/verifications" element={<Verifications token={token} />} />

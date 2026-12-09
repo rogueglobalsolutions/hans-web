@@ -81,6 +81,17 @@ export interface LookupVariant {
   stockQty: number
 }
 
+/**
+ * `/admin/commerce/orders/:id/duplicate` plus the names the order detail already has.
+ * Passed to the new-draft page in router state; the draft is filled from it and saved only by the admin.
+ */
+export interface DuplicateSource {
+  orderNumber: string
+  customer: { name: string; email: string; phone: string | null }
+  shippingAddress: Address
+  items: { productId: string; variantId: string | null; quantity: number; productName: string; variantLabel: string | null }[]
+}
+
 export interface LookupProduct {
   id: string
   name: string

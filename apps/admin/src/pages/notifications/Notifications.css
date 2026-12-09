@@ -1,0 +1,188 @@
+/* Push notifications: compose on the left, a phone preview on the right, history below. */
+
+.notifications-notice {
+  margin: -6px 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--good);
+  background: var(--good-tint);
+}
+
+.notifications-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.notifications-compose,
+.notifications-history {
+  padding: 20px var(--sheet-x, 20px);
+
+  h2 {
+    font-size: 15px;
+    margin-bottom: 4px;
+  }
+}
+
+.notifications-compose .dialog-field {
+  margin-top: 14px;
+}
+
+.notifications-audience {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  border: none;
+
+  legend {
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--ink-2);
+  }
+}
+
+.notifications-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition:
+    border-color 140ms var(--ease-out),
+    background 140ms var(--ease-out);
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:hover {
+    border-color: var(--rule-strong);
+  }
+
+  &.active {
+    border-color: var(--navy);
+    background: var(--navy-wash);
+    box-shadow: inset 0 0 0 1px var(--navy);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--navy);
+    outline-offset: 2px;
+  }
+}
+
+.notifications-option-label {
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.notifications-option-count {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.notifications-counter {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.notifications-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* Preview: a lock-screen banner, close to how iOS and Android show it. */
+.notifications-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notifications-preview-caption {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink-2);
+}
+
+.notifications-phone {
+  flex: 1;
+  min-height: 260px;
+  padding: 28px 16px;
+  border-radius: 28px;
+  background: var(--navy-panel);
+}
+
+.notifications-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  /* A white banner in both themes, so it uses the ink made for white-on-navy controls. */
+  color: var(--navy-panel-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.notifications-app {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+}
+
+.notifications-banner-title {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.notifications-banner-body {
+  font-size: 13.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.notifications-table {
+  th:first-child,
+  td:first-child {
+    width: 38%;
+  }
+
+  .num {
+    text-align: right;
+  }
+}
+
+.notifications-title-cell {
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.notifications-sub {
+  color: var(--ink-3);
+}
+
+.notifications-failed {
+  color: var(--crimson-deep);
+}
+
+@media (max-width: 1000px) {
+  .notifications-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

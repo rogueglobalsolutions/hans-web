@@ -1,7 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { IconArrowLeft, OrderProgress, PaymentState, StatusPill } from './shared'
-import { API_BASE_URL, authHeaders, formatCurrency, formatDate, titleCase, type AdminOrderDetail, type OrderStatus } from './utils'
+import {
+  API_BASE_URL,
+  archivedAtOf,
+  authHeaders,
+  formatCurrency,
+  formatDate,
+  titleCase,
+  type AdminOrderDetail,
+  type OrderStatus,
+} from './utils'
+import type { Address, DuplicateSource } from './drafts/shared'
 import Avatar from '../../components/Avatar'
+import ConfirmDialog from '../../components/ConfirmDialog'
 import OrderNotes from './OrderNotes'
 import '../products/Products.css'
 import './Orders.css'
@@ -121,12 +133,16 @@ function ManualTrackingForm({
   )
 }
 
+type ConfirmKind = 'cancel' | 'refund' | 'cancellation-approve' | 'cancellation-decline' | 'archive'
+
 function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps) {
   const [order, setOrder] = useState<AdminOrderDetail | null>(null)
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [loadError, setLoadError] = useState('')
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [actionError, setActionError] = useState('')
+  const [confirming, setConfirming] = useState<ConfirmKind | null>(null)
+  const navigate = useNavigate()
   // Loading is derived from which request last finished, so the effect never sets state synchronously.
   const requestKey = JSON.stringify([id, token])
   const loading = loadedKey !== requestKey
@@ -165,6 +181,7 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
     return json.data as AdminOrderDetail
   }
 
+  /** Runs an action, then reloads the order. Resolves to whether it worked; the error is shown either way. */
   const runAction = async (key: string, request: () => Promise<unknown>) => {
     setActionLoading(key)
     setActionError('')
@@ -173,8 +190,10 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
       const refreshed = await reloadOrder()
       setOrder(refreshed)
       onChanged(refreshed)
+      return true
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Action failed')
+      return false
     } finally {
       setActionLoading(null)
     }
@@ -215,30 +234,67 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
     return runAction(`status-${status}`, () => patchJson(`/api/admin/commerce/orders/${id}/status`, body))
   }
 
-  const handleCancel = () => {
-    if (!window.confirm('Cancel this order? This cannot be undone.')) return
-    runAction('cancel', () =>
+  // Consequential actions ask first in a modal; the request runs only from its confirm button.
+  const confirmedRequests: Record<ConfirmKind, () => Promise<unknown>> = {
+    cancel: () =>
       postJson(`/api/admin/commerce/orders/${id}/cancel`, { reason: 'Admin cancellation', note: 'Cancelled from Hans Web' }),
-    )
-  }
-
-  const handleRefund = () => {
-    if (!window.confirm('Refund the full remaining amount for this order via Stripe?')) return
-    runAction('refund', () => postJson(`/api/admin/commerce/orders/${id}/refund`, { reason: 'Admin refund' }))
-  }
-
-  const handleApproveCancellation = () => {
-    if (!window.confirm('Approve this cancellation request? The order will be cancelled and refunded via Stripe.')) return
-    runAction('cancellation-approve', () =>
+    refund: () => postJson(`/api/admin/commerce/orders/${id}/refund`, { reason: 'Admin refund' }),
+    'cancellation-approve': () =>
       postJson(`/api/admin/commerce/orders/${id}/cancellation/approve`, { note: 'Approved from Hans Web' }),
-    )
+    'cancellation-decline': () =>
+      postJson(`/api/admin/commerce/orders/${id}/cancellation/decline`, { note: 'Declined from Hans Web' }),
+    archive: () => postJson(`/api/admin/commerce/orders/${id}/archive`, { note: 'Archived from Hans Web' }),
   }
 
-  const handleDeclineCancellation = () => {
-    if (!window.confirm('Decline this cancellation request? The order will continue as normal.')) return
-    runAction('cancellation-decline', () =>
-      postJson(`/api/admin/commerce/orders/${id}/cancellation/decline`, { note: 'Declined from Hans Web' }),
-    )
+  const ask = (kind: ConfirmKind) => {
+    setActionError('')
+    setConfirming(kind)
+  }
+
+  const runConfirmed = async () => {
+    if (!confirming) return
+    const done = await runAction(confirming, confirmedRequests[confirming])
+    if (done) setConfirming(null)
+  }
+
+  // The backend only returns what to copy; the copy becomes a new draft order the admin reviews and sends.
+  const handleDuplicate = async () => {
+    if (!order) return
+    setActionLoading('duplicate')
+    setActionError('')
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/commerce/orders/${id}/duplicate`, {
+        method: 'POST',
+        headers: authHeaders(token),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.success) throw new Error(json.message || 'Could not copy this order')
+      const payload = json.data as {
+        customer: DuplicateSource['customer']
+        shippingAddress: Address
+        items: { productId: string | null; variantId: string | null; quantity: number }[]
+      }
+      const source: DuplicateSource = {
+        orderNumber: order.orderNumber,
+        customer: payload.customer,
+        shippingAddress: payload.shippingAddress,
+        items: payload.items
+          // A product deleted from the catalog leaves its order line without a product id.
+          .filter((item): item is { productId: string; variantId: string | null; quantity: number } => !!item.productId)
+          .map((item) => {
+            const named = order.items.find((o) => o.productId === item.productId && o.variantId === item.variantId)
+            return {
+              ...item,
+              productName: named?.productName ?? 'Product',
+              variantLabel: named?.variantLabel ?? null,
+            }
+          }),
+      }
+      navigate('/orders/drafts/new', { state: { duplicate: source } })
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not copy this order')
+      setActionLoading(null)
+    }
   }
 
   const handleGenerateUpsLabel = () => {
@@ -308,6 +364,9 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
   const canRefund = ['paid', 'partially_refunded'].includes(order.paymentStatus)
   const canCancel = order.status !== 'cancelled' && order.status !== 'delivered'
   const latestLabel = order.shippingLabels[0]
+  const archivedAt = archivedAtOf(order)
+  // Only finished orders are archived: an open order hidden from the list could be forgotten.
+  const canArchive = !archivedAt && (order.status === 'delivered' || order.status === 'cancelled')
 
   return (
     <>
@@ -336,6 +395,13 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
 
       {actionError && <div className="orders-banner-error">{actionError}</div>}
 
+      {archivedAt && (
+        <div className="orders-banner-info" role="status">
+          <strong>Archived {formatDate(archivedAt)}</strong>
+          Hidden from the Orders list and the dashboard counts. Turn on &ldquo;Show archived&rdquo; in Orders to find it again.
+        </div>
+      )}
+
       {order.cancellationRequested && (
         <div className="orders-banner-warning">
           <strong>Cancellation requested</strong>
@@ -345,7 +411,7 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
             <button
               type="button"
               className="dash-filter-btn dash-filter-btn-primary"
-              onClick={handleApproveCancellation}
+              onClick={() => ask('cancellation-approve')}
               disabled={actionLoading === 'cancellation-approve'}
             >
               {actionLoading === 'cancellation-approve' ? 'Approving…' : 'Approve & Refund'}
@@ -353,7 +419,7 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
             <button
               type="button"
               className="dash-filter-btn"
-              onClick={handleDeclineCancellation}
+              onClick={() => ask('cancellation-decline')}
               disabled={actionLoading === 'cancellation-decline'}
             >
               {actionLoading === 'cancellation-decline' ? 'Declining…' : 'Decline'}
@@ -566,7 +632,7 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
             <button
               type="button"
               className="dash-filter-btn orders-btn-danger"
-              onClick={handleRefund}
+              onClick={() => ask('refund')}
               disabled={actionLoading === 'refund' || !canRefund}
             >
               Refund
@@ -574,15 +640,138 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
             <button
               type="button"
               className="dash-filter-btn orders-btn-danger"
-              onClick={handleCancel}
+              onClick={() => ask('cancel')}
               disabled={actionLoading === 'cancel' || !canCancel}
             >
               Cancel Order
+            </button>
+            <button
+              type="button"
+              className="dash-filter-btn"
+              onClick={handleDuplicate}
+              disabled={actionLoading === 'duplicate'}
+              title="Start a new draft order with the same products and address"
+            >
+              {actionLoading === 'duplicate' ? 'Copying…' : 'Duplicate as draft'}
+            </button>
+            <button
+              type="button"
+              className="dash-filter-btn"
+              onClick={() => ask('archive')}
+              disabled={!canArchive}
+              title={
+                archivedAt
+                  ? 'This order is already archived'
+                  : canArchive
+                    ? 'Hide this order from the Orders list'
+                    : 'Only delivered or cancelled orders can be archived'
+              }
+            >
+              {archivedAt ? 'Archived' : 'Archive'}
             </button>
           </div>
         </div>
         </div>
       </div>
+
+      {confirming &&
+        (() => {
+          const total = formatCurrency(order.totalAmount, order.currency)
+          const who = order.customer.name
+          const copy: Record<ConfirmKind, { title: string; label: string; busy: string; danger?: boolean; body: ReactNode }> = {
+            'cancellation-approve': {
+              title: 'Approve the cancellation?',
+              label: 'Approve & refund',
+              busy: 'Approving…',
+              danger: true,
+              body: (
+                <>
+                  <p className="dialog-copy">
+                    Order {order.orderNumber} is cancelled and {who} gets the card payment back through Stripe, up to {total}.
+                  </p>
+                  <p className="dialog-hint">The customer is told in the app. This cannot be undone.</p>
+                </>
+              ),
+            },
+            'cancellation-decline': {
+              title: 'Decline the cancellation?',
+              label: 'Decline request',
+              busy: 'Declining…',
+              body: (
+                <>
+                  <p className="dialog-copy">
+                    {who}&rsquo;s request is closed and order {order.orderNumber} continues as normal: no refund, and it
+                    stays in fulfillment.
+                  </p>
+                  {order.cancellationRequestReason && (
+                    <p className="dialog-hint">Their reason: &ldquo;{order.cancellationRequestReason}&rdquo;</p>
+                  )}
+                </>
+              ),
+            },
+            refund: {
+              title: `Refund order ${order.orderNumber}?`,
+              label: 'Refund',
+              busy: 'Refunding…',
+              danger: true,
+              body: (
+                <>
+                  <p className="dialog-copy">
+                    Everything still paid by card on this order goes back to {who} through Stripe, up to {total}.
+                  </p>
+                  <p className="dialog-hint">A refund cannot be undone. The order status itself does not change.</p>
+                </>
+              ),
+            },
+            cancel: {
+              title: `Cancel order ${order.orderNumber}?`,
+              label: 'Cancel order',
+              busy: 'Cancelling…',
+              danger: true,
+              body: (
+                <>
+                  <p className="dialog-copy">
+                    The order stops here and will not be shipped. If {who} already paid, the payment is refunded through
+                    Stripe.
+                  </p>
+                  <p className="dialog-hint">A cancelled order cannot be reopened.</p>
+                </>
+              ),
+            },
+            archive: {
+              title: `Archive order ${order.orderNumber}?`,
+              label: 'Archive order',
+              busy: 'Archiving…',
+              body: (
+                <>
+                  <p className="dialog-copy">
+                    The order leaves the Orders list and stops counting on the dashboard. Nothing else changes: payment,
+                    shipping and the customer&rsquo;s own order history stay as they are.
+                  </p>
+                  <p className="dialog-hint">
+                    The admin cannot un-archive an order yet. You can still open it with &ldquo;Show archived&rdquo; in
+                    Orders.
+                  </p>
+                </>
+              ),
+            },
+          }
+          const c = copy[confirming]
+          return (
+            <ConfirmDialog
+              title={c.title}
+              confirmLabel={c.label}
+              busyLabel={c.busy}
+              danger={c.danger}
+              busy={actionLoading === confirming}
+              error={actionError}
+              onConfirm={runConfirmed}
+              onClose={() => setConfirming(null)}
+            >
+              {c.body}
+            </ConfirmDialog>
+          )
+        })()}
     </>
   )
 }

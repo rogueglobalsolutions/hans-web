@@ -1,0 +1,110 @@
+/* Before & After contest: entries grouped by contest week, with like and tie actions. */
+
+.contest-action-error {
+  margin: 0 var(--sheet-x, 20px) 12px;
+  font-size: 12.5px;
+  color: var(--crimson-deep);
+}
+
+.contest-table {
+  .contest-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .contest-action-cell {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+    cursor: default;
+  }
+}
+
+/* The week header sits between groups as a quiet band, not a data row. */
+.contest-week-row th {
+  padding-top: 18px;
+  padding-bottom: 8px;
+  text-align: left;
+  font-weight: 400;
+  background: var(--plate-2);
+  border-bottom: 1px solid var(--rule);
+
+  > * {
+    vertical-align: middle;
+  }
+}
+
+.contest-week-label {
+  margin-right: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.contest-week-count {
+  margin-left: 10px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.contest-person {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.contest-person-email {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.dash-filter-btn.contest-btn {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.dash-filter-btn.contest-like-btn.liked {
+  color: var(--crimson-deep);
+  border-color: var(--crimson-tint-strong);
+  background: var(--crimson-tint);
+
+  &:hover:not(:disabled) {
+    border-color: var(--crimson-deep);
+    background: var(--crimson-tint-strong);
+  }
+}
+
+.contest-closed {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+/* Private media is fetched with the token first: a quiet tile holds its place meanwhile. */
+.private-media-loading {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  background: var(--plate-2);
+}
+
+/* Detail page: the result and the admin's action, in the side card. */
+.contest-detail-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.contest-detail-week {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}

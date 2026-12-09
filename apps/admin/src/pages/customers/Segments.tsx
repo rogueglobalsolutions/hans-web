@@ -2,7 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { IconSearch } from '../products/shared'
 import { API_BASE_URL, authHeaders } from '../products/utils'
-import Contest, { type AdminContestEntry } from './Contest'
+import Contest from './Contest'
+import type { AdminContestEntry } from './contestUtils'
+import Gallery from './Gallery'
+import type { GalleryEntry } from './galleryUtils'
 import GradScale from '../../components/GradScale'
 import LedgerBand from '../../components/LedgerBand'
 import '../products/Products.css'
@@ -126,6 +129,8 @@ function Segments({ token }: SegmentsProps) {
   const location = useLocation()
   const navigate = useNavigate()
   const isContestTab = location.pathname === '/customers/segments/contest'
+  const isGalleryTab = location.pathname === '/customers/segments/gallery'
+  const isTrainingTab = !isContestTab && !isGalleryTab
 
   const [trainings, setTrainings] = useState<AdminTraining[]>([])
   const [trainingsLoading, setTrainingsLoading] = useState(true)
@@ -134,6 +139,12 @@ function Segments({ token }: SegmentsProps) {
   const [contestEntries, setContestEntries] = useState<AdminContestEntry[]>([])
   const [contestLoading, setContestLoading] = useState(true)
   const [contestError, setContestError] = useState('')
+  // Bumped after a tie is resolved: the whole week's result changes, so the list reloads.
+  const [contestVersion, setContestVersion] = useState(0)
+
+  const [galleryEntries, setGalleryEntries] = useState<GalleryEntry[]>([])
+  const [galleryLoading, setGalleryLoading] = useState(true)
+  const [galleryError, setGalleryError] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -171,7 +182,10 @@ function Segments({ token }: SegmentsProps) {
         if (!res.ok || !json.success) {
           throw new Error(json.message || 'Failed to load contest entries')
         }
-        if (!cancelled) setContestEntries(json.data ?? [])
+        if (!cancelled) {
+          setContestError('')
+          setContestEntries(json.data ?? [])
+        }
       })
       .catch((err) => {
         if (!cancelled) setContestError(err instanceof Error ? err.message : 'Could not load contest entries')
@@ -183,13 +197,38 @@ function Segments({ token }: SegmentsProps) {
     return () => {
       cancelled = true
     }
+  }, [token, contestVersion])
+
+  useEffect(() => {
+    let cancelled = false
+
+    fetch(`${API_BASE_URL}/api/admin/ba/entries`, {
+      headers: authHeaders(token),
+    })
+      .then(async (res) => {
+        const json = await res.json()
+        if (!res.ok || !json.success) {
+          throw new Error(json.message || 'Failed to load the gallery')
+        }
+        if (!cancelled) setGalleryEntries(json.data ?? [])
+      })
+      .catch((err) => {
+        if (!cancelled) setGalleryError(err instanceof Error ? err.message : 'Could not load the gallery')
+      })
+      .finally(() => {
+        if (!cancelled) setGalleryLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [token])
 
   const tabs = (
     <div className="segments-tabs">
       <button
         type="button"
-        className={`segments-tab${!isContestTab ? ' active' : ''}`}
+        className={`segments-tab${isTrainingTab ? ' active' : ''}`}
         onClick={() => navigate('/customers/segments')}
       >
         Training Programs
@@ -203,6 +242,14 @@ function Segments({ token }: SegmentsProps) {
         Before & After Contest
         {!contestLoading && <span className="segments-tab-badge">{contestEntries.length}</span>}
       </button>
+      <button
+        type="button"
+        className={`segments-tab${isGalleryTab ? ' active' : ''}`}
+        onClick={() => navigate('/customers/segments/gallery')}
+      >
+        Before & After Gallery
+        {!galleryLoading && <span className="segments-tab-badge">{galleryEntries.length}</span>}
+      </button>
     </div>
   )
 
@@ -212,7 +259,7 @@ function Segments({ token }: SegmentsProps) {
         <h1>Segments</h1>
       </div>
 
-      {!isContestTab && !trainingsError && (
+      {isTrainingTab && !trainingsError && (
         <LedgerBand
           caption="Seats across training programs"
           total={trainings.reduce((n, t) => n + t.maxEnrollees + t.maxObservers, 0)}
@@ -248,7 +295,19 @@ function Segments({ token }: SegmentsProps) {
 
       <div className="products-card products-list-card">
         {isContestTab ? (
-          <Contest entries={contestEntries} loading={contestLoading} error={contestError} tabs={tabs} />
+          <Contest
+            token={token}
+            entries={contestEntries}
+            loading={contestLoading}
+            error={contestError}
+            tabs={tabs}
+            onEntryChange={(id, change) =>
+              setContestEntries((list) => list.map((entry) => (entry.id === id ? { ...entry, ...change } : entry)))
+            }
+            onReload={() => setContestVersion((v) => v + 1)}
+          />
+        ) : isGalleryTab ? (
+          <Gallery token={token} entries={galleryEntries} loading={galleryLoading} error={galleryError} tabs={tabs} />
         ) : (
           <TrainingPrograms trainings={trainings} loading={trainingsLoading} error={trainingsError} tabs={tabs} />
         )}

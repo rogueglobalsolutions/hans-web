@@ -1,0 +1,39 @@
+/* Customer detail: who they are, what they bought, which trainings they took. */
+
+.customer-title {
+  align-items: center;
+}
+
+.customer-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.customer-table {
+  .num {
+    text-align: right;
+  }
+
+  th:first-child,
+  td:first-child {
+    width: 30%;
+  }
+}
+
+.customer-strong {
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.customer-verification-link {
+  margin-top: 14px;
+}
+
+@media (max-width: 900px) {
+  .customer-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}

@@ -1,0 +1,84 @@
+/* Settings: one card per topic, stacked in a readable column. */
+
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 760px;
+}
+
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px var(--sheet-x, 20px);
+
+  h2 {
+    font-size: 15px;
+  }
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* The card heading and its sub-line read as one block. */
+.settings-card > h2 + .settings-sub {
+  margin-top: -12px;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+
+  .dialog-error,
+  .settings-notice {
+    margin-right: auto;
+  }
+}
+
+.settings-notice {
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--good);
+  background: var(--good-tint);
+}
+
+.settings-actions .settings-notice {
+  padding: 0;
+  background: none;
+}
+
+.settings-table-wrap {
+  margin: 0 calc(-1 * var(--sheet-x, 20px)) -20px;
+}
+
+.settings-person {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-person-email {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 640px) {
+  .settings-card .dialog-field-row {
+    flex-direction: column;
+  }
+}

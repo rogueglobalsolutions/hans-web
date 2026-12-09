@@ -79,6 +79,16 @@ export interface AdminOrderDetail extends AdminOrderSummary {
   shippingLabels: AdminShippingLabel[]
   /** Staff-only notes; present on the admin order endpoints. */
   adminNotes?: AdminOrderNote[]
+  /** Newest first. Archiving adds an entry with action "archive". */
+  statusHistory?: { id: string; action: string | null; note: string | null; createdAt: string }[]
+}
+
+/**
+ * When the order was archived, or null. The API does not return `archivedAt`, so this reads the
+ * "archive" entry the backend writes to the status history in the same transaction.
+ */
+export function archivedAtOf(order: AdminOrderDetail) {
+  return order.statusHistory?.find((entry) => entry.action === 'archive')?.createdAt ?? null
 }
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {

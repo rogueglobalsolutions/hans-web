@@ -26,8 +26,18 @@ function App() {
     setAuth(null)
   }
 
+  // After Settings saves the profile, keep the stored session and the sidebar in step.
+  const handleUserUpdate = (change: Partial<AuthUser>) => {
+    setAuth((current) => {
+      if (!current) return current
+      const next = { ...current, user: { ...current.user, ...change } }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      return next
+    })
+  }
+
   if (auth) {
-    return <Dashboard user={auth.user} token={auth.token} onLogout={handleLogout} />
+    return <Dashboard user={auth.user} token={auth.token} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
   }
 
   return <Login onLoginSuccess={handleLoginSuccess} />

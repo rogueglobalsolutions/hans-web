@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import ProductDetail from './ProductDetail'
 import LedgerBand from '../../components/LedgerBand'
 import { IconClose, IconProductPlaceholder, IconSearch, IconTrash, Pagination, StockLevel } from './shared'
@@ -454,7 +454,11 @@ function Products({ token }: ProductsProps) {
   const [hasMore, setHasMore] = useState(false)
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const location = useLocation()
+  // Other pages (Home's low-stock card) can open a product directly.
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => (location.state as { productId?: string } | null)?.productId ?? null,
+  )
   const [dialogOpen, setDialogOpen] = useState(false)
   const { search, setSearch, debouncedSearch, page, setPage } = usePagedSearch()
   const navigate = useNavigate()

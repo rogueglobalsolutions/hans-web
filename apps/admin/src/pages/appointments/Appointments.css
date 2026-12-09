@@ -1,0 +1,28 @@
+/* Appointments: consultation requests from medical professionals. */
+
+.appointments-table {
+  th:first-child,
+  td:first-child {
+    width: 30%;
+  }
+
+  th:nth-child(2),
+  td:nth-child(2) {
+    width: 26%;
+  }
+}
+
+.appointment-slot {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.appointment-notes {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  max-width: 65ch;
+}
