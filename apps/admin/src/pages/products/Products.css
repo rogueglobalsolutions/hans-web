@@ -660,10 +660,15 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-2);
 
   &:hover {
-    background: var(--ground);
+    background: var(--plate-2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--plate);
+    outline-offset: 2px;
   }
 }
 

@@ -631,18 +631,28 @@
   }
 }
 
-.orders-label-link {
+/* A button that reads as a link (open the label file, open the order). */
+.orders-label-link,
+.labels-order-link {
   border: 0;
   padding: 0;
   background: none;
   color: var(--navy);
+  font: inherit;
   font-weight: 550;
   text-decoration: underline;
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   cursor: pointer;
 
   &:hover {
-    color: var(--crimson);
+    color: var(--navy-deep);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 2px;
+    border-radius: 2px;
   }
 }
 
@@ -938,6 +948,31 @@
 
 .abandoned-cap {
   padding: 12px var(--sheet-x, 20px);
+}
+
+/* Shipping labels */
+.labels-intro {
+  margin: -6px 0 16px;
+  max-width: 70ch;
+}
+
+.labels-table th.num,
+.labels-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.labels-table th:last-child {
+  width: 250px;
+}
+
+.labels-order-link {
+  align-self: flex-start;
+}
+
+/* A voided label is history: keep it readable but quiet. */
+.labels-row-voided td {
+  color: var(--ink-3);
 }
 
 .orders-archived-toggle {

@@ -203,8 +203,17 @@ a {
   text-underline-offset: 3px;
 }
 
+/* Crimson is kept for alerts, so a hovered link only deepens its navy. */
 a:hover {
-  color: var(--crimson);
+  color: var(--navy-deep);
+}
+
+/* A small menu or popover opening under its field (draft lookups). */
+@keyframes dash-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 button,

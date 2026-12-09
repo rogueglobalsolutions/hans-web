@@ -28,6 +28,8 @@ import AppointmentDetail from '../appointments/AppointmentDetail'
 import Notifications from '../notifications/Notifications'
 import Settings from '../settings/Settings'
 import AbandonedCheckouts from '../orders/AbandonedCheckouts'
+import ShippingLabels from '../orders/ShippingLabels'
+import Messages from '../messages/Messages'
 import { useRemote } from '../orders/drafts/useRemote'
 import { API_BASE_URL, authHeaders } from '../products/utils'
 import hansLogo from '../../assets/hans-logo.png'
@@ -195,6 +197,15 @@ function IconCalendar() {
   )
 }
 
+function IconChat() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 4.5h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z" />
+      <path d="M7 8.5h6M7 11h4" />
+    </svg>
+  )
+}
+
 function IconChevron() {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -237,7 +248,7 @@ const NAV_GROUPS: NavGroup[] = [
         showAttention: true,
         children: [
           { label: 'Drafts', path: '/orders/drafts' },
-          { label: 'Shipping Labels', path: '/orders/shipping-labels', soon: true },
+          { label: 'Shipping Labels', path: '/orders/shipping-labels' },
           { label: 'Abandoned Checkouts', path: '/orders/abandoned-checkouts' },
         ],
       },
@@ -263,6 +274,7 @@ const NAV_GROUPS: NavGroup[] = [
       },
       { label: 'Trainings', path: '/trainings', icon: <IconTrainings /> },
       { label: 'Appointments', path: '/appointments', icon: <IconCalendar />, badge: 'appointments' },
+      { label: 'Messages', path: '/messages', icon: <IconChat /> },
     ],
   },
   {
@@ -309,6 +321,7 @@ const WIDE_CONTENT_PATHS = new Set([
   '/orders',
   '/orders/drafts',
   '/orders/abandoned-checkouts',
+  '/orders/shipping-labels',
   '/products',
   '/products/collections',
   '/products/inventory',
@@ -566,6 +579,8 @@ function Dashboard({ user, token, onLogout, onUserUpdate }: DashboardProps) {
             <Route path="/orders/drafts" element={<Drafts token={token} canSeeAll />} />
             <Route path="/orders/drafts/:draftId" element={<DraftEditor token={token} canSeeOrders />} />
             <Route path="/orders/abandoned-checkouts" element={<AbandonedCheckouts token={token} />} />
+            <Route path="/orders/shipping-labels" element={<ShippingLabels token={token} />} />
+            <Route path="/messages" element={<Messages token={token} user={user} />} />
             <Route path="/orders" element={<Orders token={token} userId={user.id} />} />
             <Route path="/products" element={<Products token={token} />} />
             <Route path="/products/collections" element={<Collections token={token} />} />
