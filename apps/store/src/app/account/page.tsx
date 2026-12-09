@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'My account' }
 export default function AccountPage() {
   return (
     <main className="shell max-w-3xl flex-1 py-12">
-      <h1 className="text-[28px] font-semibold tracking-[-0.03em]">My account</h1>
+      <h1 className="text-[22px] font-semibold tracking-[-0.03em]">My account</h1>
       <Suspense fallback={<p className="mt-4 text-ink-3">Loading…</p>}>
         <AccountDetails />
       </Suspense>

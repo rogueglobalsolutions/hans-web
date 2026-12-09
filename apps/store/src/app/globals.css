@@ -90,7 +90,7 @@
 @layer components {
   .shell {
     width: 100%;
-    max-width: 1320px;
+    max-width: 1200px;
     margin-inline: auto;
     padding-inline: clamp(16px, 3vw, 32px);
   }
@@ -100,10 +100,10 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    height: 44px;
+    height: 40px;
     padding-inline: 20px;
     border-radius: 999px;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
     transition:
@@ -138,9 +138,9 @@
     background: rgb(255 255 255 / 0.1);
   }
   .btn-sm {
-    height: 36px;
+    height: 34px;
     padding-inline: 14px;
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
   .section-head {
@@ -151,13 +151,13 @@
     margin-bottom: 20px;
   }
   .section-title {
-    font-size: clamp(22px, 2.2vw, 28px);
+    font-size: clamp(19px, 1.8vw, 23px);
     font-weight: 650;
     line-height: 1.15;
     letter-spacing: -0.03em;
   }
   .section-link {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--color-navy);
     white-space: nowrap;
@@ -179,7 +179,15 @@
   }
 }
 
-/* One authored entrance: the hero's product photos settle in once, staggered. */
+/*
+ * Motion. One authored moment (the hero sequence on arrival), scroll-linked depth, and quiet
+ * feedback. Everything is visible without CSS animation support; scroll-driven rules sit behind
+ * @supports, and reduced motion keeps fades and state changes but drops movement.
+ */
+:root {
+  --rise-y: 18px;
+}
+
 @keyframes settle {
   from {
     opacity: 0.3;
@@ -190,18 +198,224 @@
     transform: none;
   }
 }
-
 .settle {
   animation: settle 900ms var(--ease-out-expo) both;
 }
 
+/* Hero copy: the headline unmasks upward, the rest follows in a short chain. */
+@keyframes unmask {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(calc(var(--rise-y) * 1.4));
+  }
+  to {
+    clip-path: inset(0 0 -10% 0);
+    transform: none;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise-y));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hero-title {
+  animation: unmask 760ms var(--ease-out-expo) both;
+}
+.rise {
+  animation: rise 640ms var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Cart badge pops when the count changes (the element is re-keyed on each count). */
+@keyframes pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.pop {
+  animation: pop 420ms var(--ease-out-expo) both;
+}
+
+/* A changed number (order total) fades in from just below. */
+@keyframes tick {
+  from {
+    opacity: 0.2;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tick {
+  animation: tick 260ms var(--ease-out-expo) both;
+}
+
+/* Order placed: the ring and tick draw once. */
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.draw-ring {
+  stroke-dasharray: 76;
+  stroke-dashoffset: 76;
+  animation: draw 620ms var(--ease-out-expo) 120ms forwards;
+}
+.draw-check {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  animation: draw 380ms var(--ease-out-expo) 620ms forwards;
+}
+
+/* Buttons: the trailing arrow leans forward on hover; the hovered button itself stays put. */
+.btn svg:last-child:not(:first-child) {
+  transition: transform 220ms var(--ease-out-expo);
+}
+.btn:hover svg:last-child:not(:first-child) {
+  transform: translateX(3px);
+}
+.btn-primary:active {
+  box-shadow: none;
+}
+
+/* Search suggestions open with a short fade and drop. */
+@keyframes suggest-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.suggest-panel {
+  animation: suggest-in 180ms var(--ease-out-expo) both;
+  transform-origin: top center;
+}
+
+@keyframes photo-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.gallery-photo {
+  animation: photo-in 260ms ease-out both;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 700ms linear infinite;
+}
+
+@supports (animation-timeline: view()) {
+  /* Cards and tiles lift into place as their row scrolls into view. */
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(26px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .reveal {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+
+  /* The hero's photographs drift slower than the page: depth from the scroll itself. */
+  @keyframes drift {
+    to {
+      transform: translateY(var(--drift, -28px));
+    }
+  }
+  .drift {
+    animation: drift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 520px;
+  }
+
+  /* The sticky header gains a shadow once the page leaves the top. */
+  @keyframes header-shadow {
+    from {
+      box-shadow: 0 0 0 rgb(14 26 51 / 0);
+    }
+    to {
+      box-shadow: 0 6px 24px rgb(14 26 51 / 0.08);
+    }
+  }
+  .header-shadow {
+    animation: header-shadow linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 80px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .settle {
+  :root {
+    --rise-y: 0px;
+  }
+  .hero-title {
+    animation: rise 300ms linear both;
+  }
+  .rise {
+    animation-duration: 300ms;
+  }
+  .settle,
+  .tick {
+    animation: rise 300ms linear both;
+  }
+  .reveal,
+  .drift {
     animation: none;
   }
+  .suggest-panel {
+    animation: tick 160ms linear both;
+  }
+  .pop {
+    animation: tick 200ms linear both;
+  }
+  .draw-ring,
+  .draw-check {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .spinner {
+    animation-duration: 1800ms;
+  }
   .btn,
-  .btn:active {
-    transition: none;
-    transform: none;
+  .btn:active,
+  .btn svg {
+    transition: none !important;
+    transform: none !important;
   }
 }

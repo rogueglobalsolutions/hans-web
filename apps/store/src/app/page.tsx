@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import type { Storefront, StorefrontBrand, StorefrontProduct } from '@hans/shared'
 import { IconArrowRight, IconTag } from '@/components/icons'
+import { SampleReviews } from '@/components/SampleReviews'
 import { ProductCard } from '@/components/ProductCard'
 import { byIds, getPriceBook, getStorefront, productImage, type PriceBook } from '@/lib/catalog'
 
@@ -27,16 +28,16 @@ async function Home() {
   const { products, brands } = storefront
   if (!products.length) return <Unavailable empty />
 
-  const featured = roundRobin(products, 8)
+  const featured = roundRobin(products, 10)
   const featuredIds = new Set(featured.map((p) => p.id))
   const bestSellers = byIds(products, storefront.bestSellerIds)
   const onSale = byIds(products, storefront.onSaleIds)
   const brandRows = brands
     .map((brand) => ({
       brand,
-      items: products.filter((p) => p.brand === brand.name && p.imageUrl && !featuredIds.has(p.id)).slice(0, 4),
+      items: products.filter((p) => p.brand === brand.name && p.imageUrl && !featuredIds.has(p.id)).slice(0, 5),
     }))
-    .filter((row) => row.items.length >= 4)
+    .filter((row) => row.items.length >= 5)
 
   return (
     <>
@@ -63,7 +64,7 @@ async function Home() {
             <h2 id="best" className="section-title">
               Best sellers
             </h2>
-            <p className="text-[13px] text-ink-3">Most ordered in the last 90 days</p>
+            <p className="text-[11.5px] text-ink-3">Most ordered in the last 90 days</p>
           </div>
           <ProductGrid products={bestSellers.slice(0, 8)} prices={prices} />
         </section>
@@ -97,6 +98,8 @@ async function Home() {
           <ProductGrid products={items} prices={prices} />
         </section>
       ))}
+
+      <SampleReviews />
     </>
   )
 }
@@ -124,16 +127,16 @@ function Hero({
 
   return (
     <section className="grid gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]" aria-labelledby="hero-title">
-      <div className="relative isolate grid min-h-[460px] overflow-hidden rounded-[var(--radius-panel)] bg-navy text-on-navy md:grid-cols-[1.05fr_1fr]">
+      <div className="relative isolate grid min-h-[380px] overflow-hidden rounded-[var(--radius-panel)] bg-navy text-on-navy md:grid-cols-[1.05fr_1fr]">
         <div className="flex flex-col justify-center gap-6 p-8 sm:p-12">
-          <h1 id="hero-title" className="text-[clamp(34px,4.4vw,58px)] font-semibold leading-[1.02] tracking-[-0.035em]">
+          <h1 id="hero-title" className="hero-title text-[clamp(28px,3.7vw,45px)] font-semibold leading-[1.02] tracking-[-0.035em]">
             Shop the Hans&nbsp;Biomed range online
           </h1>
-          <p className="max-w-md text-[16px] leading-relaxed text-on-navy-2">
+          <p className="rise max-w-md text-[14.5px] leading-relaxed text-on-navy-2" style={{ ["--d" as string]: "140ms" }}>
             {products.length} products from {listNames(brands.map((b) => b.name))}.
             {signedIn ? ' Your prices are shown on every product.' : ' Browse freely; sign in to see prices and order.'}
           </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="rise flex flex-wrap gap-3" style={{ ["--d" as string]: "260ms" }}>
             <Link href="/shop" className="btn btn-light">
               Shop all products
               <IconArrowRight width={18} height={18} />
@@ -146,7 +149,7 @@ function Hero({
           </div>
         </div>
 
-        <div className="relative hidden min-h-[360px] md:block" aria-hidden="true">
+        <div className="relative hidden min-h-[300px] md:block" aria-hidden="true">
           {stage.map((product, i) => {
             const src = productImage(product.imageUrl)
             if (!src) return null
@@ -158,10 +161,15 @@ function Hero({
             return (
               <div
                 key={product.id}
-                className={`settle absolute aspect-square overflow-hidden rounded-[18px] bg-plate shadow-[0_18px_40px_rgb(5_14_32/0.35)] ${place}`}
-                style={{ animationDelay: `${120 + i * 140}ms`, zIndex: i === 0 ? 2 : 1 }}
+                className={`drift absolute aspect-square ${place}`}
+                style={{ zIndex: i === 0 ? 2 : 1, ["--drift" as string]: `${-18 - i * 14}px` }}
               >
-                <Image src={src} alt="" fill priority sizes="(min-width: 1024px) 22vw, 40vw" className="object-cover" />
+                <div
+                  className="settle relative size-full overflow-hidden rounded-[18px] bg-plate shadow-[0_18px_40px_rgb(5_14_32/0.35)]"
+                  style={{ animationDelay: `${120 + i * 140}ms` }}
+                >
+                  <Image src={src} alt="" fill priority sizes="(min-width: 1024px) 22vw, 40vw" className="object-cover" />
+                </div>
               </div>
             )
           })}
@@ -183,16 +191,16 @@ function PromoCard({ brand, tone }: { brand: StorefrontBrand; tone: 'navy' | 'we
   return (
     <Link
       href={href}
-      className={`group relative flex min-h-[200px] overflow-hidden rounded-[var(--radius-panel)] border transition-shadow hover:shadow-[var(--shadow-lift)] ${
+      className={`group relative flex min-h-[160px] overflow-hidden rounded-[var(--radius-panel)] border transition-shadow hover:shadow-[var(--shadow-lift)] ${
         tone === 'navy' ? 'border-navy-tint bg-navy-tint' : 'border-card-border bg-plate'
       }`}
     >
       <div className="relative z-10 flex flex-col justify-between gap-4 p-6">
         <div>
-          <p className="text-[13px] font-semibold text-navy-700">{brand.productCount} products</p>
-          <h2 className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink">{brand.name}</h2>
+          <p className="text-[11.5px] font-semibold text-navy-700">{brand.productCount} products</p>
+          <h2 className="mt-1 text-[22px] font-semibold leading-none tracking-[-0.03em] text-ink">{brand.name}</h2>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-navy">
+        <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-navy">
           Shop {brand.name}
           <IconArrowRight width={17} height={17} className="transition-transform duration-300 group-hover:translate-x-1" />
         </span>
@@ -229,12 +237,12 @@ function BrandCircles({ brands }: { brands: StorefrontBrand[] }) {
           return (
             <li key={brand.name} className="flex justify-center">
               <Link href={`/shop?brand=${encodeURIComponent(brand.name)}`} className="group flex flex-col items-center gap-3 text-center">
-                <span className="relative size-[clamp(104px,11vw,148px)] overflow-hidden rounded-full border border-card-border bg-well ring-navy ring-offset-4 transition-[box-shadow] group-hover:ring-2">
-                  {src && <Image src={src} alt="" fill sizes="148px" className="object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.06]" />}
+                <span className="relative size-[clamp(80px,8vw,108px)] overflow-hidden rounded-full border border-card-border bg-well ring-navy ring-offset-4 transition-[box-shadow] group-hover:ring-2">
+                  {src && <Image src={src} alt="" fill sizes="108px" className="object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.06]" />}
                 </span>
                 <span>
-                  <span className="block text-[15px] font-semibold text-ink group-hover:text-navy">{brand.name}</span>
-                  <span className="text-[12.5px] text-ink-3">
+                  <span className="block text-[13.5px] font-semibold text-ink group-hover:text-navy">{brand.name}</span>
+                  <span className="text-[11.5px] text-ink-3">
                     {brand.productCount} {brand.productCount === 1 ? 'product' : 'products'}
                   </span>
                 </span>
@@ -268,17 +276,17 @@ function Spotlights({ products, brands }: { products: StorefrontProduct[]; brand
           <Link
             key={product.id}
             href={`/products/${product.id}`}
-            className={`group grid min-h-[300px] overflow-hidden rounded-[var(--radius-panel)] sm:grid-cols-[1.1fr_1fr] ${
+            className={`group grid min-h-[240px] overflow-hidden rounded-[var(--radius-panel)] sm:grid-cols-[1.1fr_1fr] ${
               dark ? 'bg-navy-deep text-on-navy' : 'border border-card-border bg-plate text-ink'
             }`}
           >
             <div className="flex flex-col justify-between gap-6 p-7 sm:p-9">
               <div>
-                <p className={`text-[13px] font-semibold ${dark ? 'text-on-navy-2' : 'text-navy-700'}`}>{product.brand}</p>
-                <h2 className="mt-2 text-[clamp(24px,2.4vw,32px)] font-semibold leading-[1.08] tracking-[-0.03em]">
+                <p className={`text-[11.5px] font-semibold ${dark ? 'text-on-navy-2' : 'text-navy-700'}`}>{product.brand}</p>
+                <h2 className="mt-2 text-[clamp(20px,2vw,25px)] font-semibold leading-[1.08] tracking-[-0.03em]">
                   {product.name}
                 </h2>
-                <p className={`mt-3 line-clamp-3 text-[14.5px] leading-relaxed ${dark ? 'text-on-navy-2' : 'text-ink-3'}`}>
+                <p className={`mt-3 line-clamp-3 text-[13px] leading-relaxed ${dark ? 'text-on-navy-2' : 'text-ink-3'}`}>
                   {firstSentence(product.description)}
                 </p>
               </div>
@@ -288,7 +296,7 @@ function Spotlights({ products, brands }: { products: StorefrontProduct[]; brand
               </span>
             </div>
             {src && (
-              <div className="relative min-h-[220px] bg-plate">
+              <div className="relative min-h-[180px] bg-plate">
                 <Image
                   src={src}
                   alt=""
@@ -309,7 +317,7 @@ function Spotlights({ products, brands }: { products: StorefrontProduct[]; brand
 
 function ProductGrid({ products, prices }: { products: StorefrontProduct[]; prices: PriceBook | null }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
       {products.map((product) => (
         <li key={product.id} className="flex">
           <ProductCard product={product} prices={prices} />
@@ -323,13 +331,13 @@ function HomeSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading the store" className="flex flex-col gap-16">
       <div className="grid gap-4 lg:grid-cols-[1.85fr_1fr]">
-        <div className="min-h-[460px] animate-pulse rounded-[var(--radius-panel)] bg-navy/90" />
+        <div className="min-h-[380px] animate-pulse rounded-[var(--radius-panel)] bg-navy/90" />
         <div className="grid gap-4">
-          <div className="min-h-[200px] animate-pulse rounded-[var(--radius-panel)] bg-plate" />
-          <div className="min-h-[200px] animate-pulse rounded-[var(--radius-panel)] bg-plate" />
+          <div className="min-h-[160px] animate-pulse rounded-[var(--radius-panel)] bg-plate" />
+          <div className="min-h-[160px] animate-pulse rounded-[var(--radius-panel)] bg-plate" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 4 }, (_, i) => (
           <div key={i} className="aspect-[3/4] animate-pulse rounded-[var(--radius-card)] bg-plate" />
         ))}
@@ -341,10 +349,10 @@ function HomeSkeleton() {
 function Unavailable({ empty = false }: { empty?: boolean }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-24 text-center">
-      <h1 className="text-[26px] font-semibold tracking-[-0.03em]">
+      <h1 className="text-[21px] font-semibold tracking-[-0.03em]">
         {empty ? 'No products yet' : 'The store is taking a moment'}
       </h1>
-      <p className="text-[15px] text-ink-3">
+      <p className="text-[13.5px] text-ink-3">
         {empty
           ? 'Products will appear here as soon as they are published.'
           : 'We could not load the products just now. Please refresh the page in a minute.'}

@@ -2,13 +2,15 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { getCurrentUser } from '@/lib/auth'
+import { getCart } from '@/lib/cart'
 import { getStorefront } from '@/lib/catalog'
-import { IconSearch, IconUser } from './icons'
+import { IconCart, IconUser } from './icons'
+import { SearchBox } from './SearchBox'
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-card-border bg-plate/95 backdrop-blur-md">
-      <div className="bg-navy-deep text-[12.5px] text-on-navy-2">
+    <header className="header-shadow sticky top-0 z-40 border-b border-card-border bg-plate/95 backdrop-blur-md">
+      <div className="bg-navy-deep text-[11.5px] text-on-navy-2">
         <div className="shell flex h-9 items-center justify-between gap-4">
           <p className="truncate">Hans Biomed products for aesthetic practice</p>
           <Suspense fallback={<span className="hidden sm:inline">&nbsp;</span>}>
@@ -22,22 +24,11 @@ export function SiteHeader() {
           <Image src="/hans-logo.png" alt="Hans Biomed" width={110} height={52} priority className="h-10 w-auto" />
         </Link>
 
-        <form action="/shop" role="search" className="relative ml-auto max-w-xl flex-1 sm:ml-0">
-          <label htmlFor="site-search" className="sr-only">
-            Search products
-          </label>
-          <input
-            id="site-search"
-            name="q"
-            type="search"
-            placeholder="Search products"
-            className="h-11 w-full rounded-full border border-rule-strong bg-plate-2 pl-11 pr-24 text-[14px] text-ink outline-none transition-[box-shadow,border-color] placeholder:text-ink-4 focus:border-navy focus:bg-plate focus:shadow-[0_0_0_3px_var(--color-navy-tint)]"
-          />
-          <IconSearch className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-3" width={18} height={18} />
-          <button type="submit" className="btn btn-primary btn-sm absolute right-1 top-1 h-9">
-            Search
-          </button>
-        </form>
+        <SearchBox />
+
+        <Suspense fallback={<span className="hidden w-20 sm:block" />}>
+          <CartLink />
+        </Suspense>
 
         <Suspense fallback={<span className="hidden w-24 sm:block" />}>
           <AccountLink />
@@ -67,12 +58,30 @@ async function AccountLink() {
   return (
     <Link
       href={user ? '/account' : '/login'}
-      className="hidden shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[14px] font-semibold text-ink-2 hover:bg-navy-wash hover:text-navy sm:inline-flex"
+      className="hidden shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[12.5px] font-semibold text-ink-2 hover:bg-navy-wash hover:text-navy sm:inline-flex"
     >
       <span className="flex size-8 items-center justify-center rounded-full bg-navy-tint text-navy">
         <IconUser width={18} height={18} />
       </span>
       {label}
+    </Link>
+  )
+}
+
+async function CartLink() {
+  const count = (await getCart()).reduce((sum, l) => sum + l.q, 0)
+  return (
+    <Link
+      href="/cart"
+      className="relative hidden shrink-0 items-center gap-2 rounded-full px-3 py-2 sm:ml-auto text-[12.5px] font-semibold text-ink-2 hover:bg-navy-wash hover:text-navy sm:inline-flex"
+    >
+      <IconCart data-cart-icon width={20} height={20} />
+      Cart
+      {count > 0 && (
+        <span key={count} className="pop flex h-5 min-w-5 items-center justify-center rounded-full bg-crimson px-1.5 text-[11px] font-bold text-white">
+          {count}
+        </span>
+      )}
     </Link>
   )
 }
@@ -86,7 +95,7 @@ async function BrandNav() {
   }
   return (
     <nav aria-label="Brands" className="border-t border-rule">
-      <ul className="shell flex h-11 items-center gap-1 overflow-x-auto text-[13.5px] font-medium text-ink-2 [scrollbar-width:none]">
+      <ul className="shell flex h-11 items-center gap-1 overflow-x-auto text-[12px] font-medium text-ink-2 [scrollbar-width:none]">
         <li>
           <Link href="/shop" className="whitespace-nowrap rounded-full px-3 py-1.5 hover:bg-navy-wash hover:text-navy">
             All products
@@ -102,6 +111,14 @@ async function BrandNav() {
             </Link>
           </li>
         ))}
+        <li className="ml-auto hidden shrink-0 sm:block">
+          <Link href="/about" className="whitespace-nowrap rounded-full px-3 py-1.5 hover:bg-navy-wash hover:text-navy">
+            About us
+          </Link>
+          <Link href="/contact" className="whitespace-nowrap rounded-full px-3 py-1.5 hover:bg-navy-wash hover:text-navy">
+            Contact
+          </Link>
+        </li>
       </ul>
     </nav>
   )

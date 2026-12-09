@@ -65,3 +65,26 @@ export const IconTag = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="8" cy="8" r="1.3" />
   </Icon>
 )
+
+export const IconCart = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3.5 4.5h2.2l1.9 10h9.4l1.6-7.2H7" />
+    <circle cx="9.5" cy="19" r="1.3" />
+    <circle cx="16.5" cy="19" r="1.3" />
+  </Icon>
+)
+
+export const IconStar = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p} fill="currentColor" strokeWidth="1.2">
+    <path d="m12 3.8 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7 2.4-5Z" />
+  </Icon>
+)
+
+export const IconTruck = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 6.5h11v9H3z" />
+    <path d="M14 9.5h3.6l2.9 3v3H14" />
+    <circle cx="7.5" cy="17.5" r="1.7" />
+    <circle cx="16.8" cy="17.5" r="1.7" />
+  </Icon>
+)

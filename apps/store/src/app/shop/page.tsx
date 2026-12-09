@@ -30,25 +30,25 @@ async function Catalog({ searchParams }: { searchParams: PageProps<'/shop'>['sea
   }
   const prices = await getPriceBook()
 
-  const needle = q.toLowerCase()
+  // Every word must match somewhere in the name, brand or options, in any order ("mint 25g" finds "MINT Microcannula 25G").
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
   const items = storefront.products.filter(
     (p) =>
       (!brand || p.brand?.toLowerCase() === brand.toLowerCase()) &&
       (!sale || p.onSale) &&
-      (!needle ||
-        p.name.toLowerCase().includes(needle) ||
-        p.brand?.toLowerCase().includes(needle) ||
-        p.variants.some((v) => v.toLowerCase().includes(needle))),
+      words.every((word) =>
+        [p.name, p.brand ?? '', ...p.variants].some((field) => field.toLowerCase().includes(word)),
+      ),
   )
 
   const title = sale ? 'On sale' : brand ? (storefront.brands.find((b) => b.name.toLowerCase() === brand.toLowerCase())?.name ?? brand) : 'All products'
-  const chipBase = 'whitespace-nowrap rounded-full px-4 py-2 text-[13.5px] font-semibold transition-colors'
+  const chipBase = 'whitespace-nowrap rounded-full px-4 py-2 text-[12px] font-semibold transition-colors'
 
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-[clamp(28px,3vw,40px)] font-semibold tracking-[-0.035em]">{title}</h1>
-        <p className="text-[14.5px] text-ink-3" aria-live="polite">
+        <h1 className="text-[clamp(23px,2.5vw,31px)] font-semibold tracking-[-0.035em]">{title}</h1>
+        <p className="text-[13px] text-ink-3" aria-live="polite">
           {items.length} {items.length === 1 ? 'product' : 'products'}
           {q && (
             <>
@@ -87,17 +87,17 @@ async function Catalog({ searchParams }: { searchParams: PageProps<'/shop'>['sea
       </nav>
 
       {items.length ? (
-        <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
           {items.map((product, i) => (
             <li key={product.id} className="flex">
-              <ProductCard product={product} prices={prices} priority={i < 4} />
+              <ProductCard morph product={product} prices={prices} priority={i < 4} />
             </li>
           ))}
         </ul>
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-[var(--radius-panel)] border border-card-border bg-plate py-20 text-center">
-          <h2 className="text-[20px] font-semibold">Nothing matches that search</h2>
-          <p className="max-w-sm text-[14.5px] text-ink-3">Try a product name like “MINT FIX” or “Cellup”, or browse every brand.</p>
+          <h2 className="text-[18px] font-semibold">Nothing matches that search</h2>
+          <p className="max-w-sm text-[13px] text-ink-3">Try a product name like “MINT FIX” or “Cellup”, or browse every brand.</p>
           <Link href="/shop" className="btn btn-primary btn-sm mt-2">
             Show all products
           </Link>
@@ -111,7 +111,7 @@ function ShopSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading products" className="flex flex-col gap-8">
       <div className="h-10 w-64 animate-pulse rounded-lg bg-plate" />
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 8 }, (_, i) => (
           <div key={i} className="aspect-[3/4] animate-pulse rounded-[var(--radius-card)] bg-plate" />
         ))}

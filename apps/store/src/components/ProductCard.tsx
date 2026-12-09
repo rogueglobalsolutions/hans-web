@@ -3,23 +3,28 @@ import Link from 'next/link'
 import type { StorefrontProduct } from '@hans/shared'
 import { formatMoney, productImage, type PriceBook } from '@/lib/catalog'
 import { IconLock, IconShield } from './icons'
+import { Morph } from './Morph'
 
 export function ProductCard({
   product,
   prices,
   priority = false,
+  morph = false,
 }: {
   product: StorefrontProduct
   /** null for a guest: prices show only after sign-in. */
   prices: PriceBook | null
   priority?: boolean
+  /** Name the photo so it morphs into the product page. Only where each product shows once. */
+  morph?: boolean
 }) {
   const src = productImage(product.imageUrl)
   const href = `/products/${product.id}`
 
   return (
-    <article className="group relative flex w-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-card-border bg-plate shadow-[var(--shadow-card)] transition-shadow duration-300 hover:shadow-[var(--shadow-lift)]">
-      <div className="relative aspect-square overflow-hidden bg-well">
+    <article className="reveal group relative flex w-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-card-border bg-plate shadow-[var(--shadow-card)] transition-shadow duration-300 hover:shadow-[var(--shadow-lift)]">
+      <Morph id={morph ? product.id : null}>
+      <div className="relative aspect-[5/4] overflow-hidden bg-well">
         {src ? (
           <Image
             src={src}
@@ -41,15 +46,16 @@ export function ProductCard({
           {!product.inStock && <span className="chip bg-plate text-ink-3 shadow-[var(--shadow-card)]">Out of stock</span>}
         </div>
       </div>
+      </Morph>
 
       <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <p className="text-[12px] font-semibold text-navy-700">{product.brand}</p>
-        <h3 className="text-[15px] font-semibold leading-snug text-ink">
+        <p className="text-[11px] font-semibold text-navy-700">{product.brand}</p>
+        <h3 className="text-[13.5px] font-semibold leading-snug text-ink">
           <Link href={href} className="after:absolute after:inset-0 focus-visible:outline-none">
             {product.name}
           </Link>
         </h3>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-ink-3">
           {product.variantCount > 1 && <span>{product.variantCount} options</span>}
           {product.fdaCleared && (
             <span className="inline-flex items-center gap-1 text-good">
@@ -69,7 +75,7 @@ export function ProductCard({
 function Price({ productId, prices }: { productId: string; prices: PriceBook | null }) {
   if (!prices) {
     return (
-      <span className="relative z-10 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-3">
+      <span className="relative z-10 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-3">
         <IconLock width={15} height={15} />
         <Link href="/login" className="hover:text-navy hover:underline">
           Sign in for price
@@ -78,16 +84,16 @@ function Price({ productId, prices }: { productId: string; prices: PriceBook | n
     )
   }
   const price = prices.get(productId)
-  if (!price || price.min == null) return <span className="text-[13px] text-ink-4">Price on request</span>
+  if (!price || price.min == null) return <span className="text-[11.5px] text-ink-4">Price on request</span>
   const ranged = price.max != null && price.max !== price.min
   return (
     <p className="flex items-baseline gap-2">
-      <span className="text-[17px] font-semibold tabular-nums tracking-tight text-ink">
-        {ranged && <span className="mr-1 text-[12.5px] font-medium text-ink-3">From</span>}
+      <span className="text-[15.5px] font-semibold tabular-nums tracking-tight text-ink">
+        {ranged && <span className="mr-1 text-[11.5px] font-medium text-ink-3">From</span>}
         {formatMoney(price.min, price.currency)}
       </span>
       {price.compareAtPrice != null && price.price != null && price.compareAtPrice > price.price && (
-        <s className="text-[13px] tabular-nums text-ink-4">{formatMoney(price.compareAtPrice, price.currency)}</s>
+        <s className="text-[11.5px] tabular-nums text-ink-4">{formatMoney(price.compareAtPrice, price.currency)}</s>
       )}
     </p>
   )

@@ -11,43 +11,46 @@ export function SiteFooter() {
       <Suspense fallback={null}>
         <SignInBand />
       </Suspense>
-      <div className="border-t border-card-border bg-plate">
-        <div className="shell grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
+      <div className="bg-navy-deep text-on-navy">
+        <div className="shell grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr]">
           <div className="max-w-sm">
-            <Image src="/hans-logo.png" alt="Hans Biomed" width={110} height={52} className="h-11 w-auto" />
-            <p className="mt-4 text-[14px] leading-relaxed text-ink-3">
-              The Hans Biomed online store.
-            </p>
+            <span className="inline-block rounded-[12px] bg-plate px-3 py-2">
+              <Image src="/hans-logo.png" alt="Hans Biomed" width={110} height={52} className="h-9 w-auto" />
+            </span>
+            <p className="mt-4 text-[12.5px] leading-relaxed text-on-navy-2">The Hans Biomed online store.</p>
           </div>
+          <FooterColumn title="Company" links={[['About us', '/about'], ['Contact', '/contact']]} />
+          <FooterColumn
+            title="Customer support"
+            links={[['Shipping information', '/shipping'], ['Returns and refunds', '/returns'], ['My account', '/account']]}
+          />
           <Suspense fallback={<div />}>
             <BrandLinks />
           </Suspense>
-          <div>
-            <h2 className="text-[13px] font-semibold text-ink">Account</h2>
-            <ul className="mt-4 space-y-2.5 text-[14px] text-ink-3">
-              <li>
-                <Link href="/login" className="hover:text-navy hover:underline">
-                  Sign in
-                </Link>
-              </li>
-              <li>
-                <Link href="/account" className="hover:text-navy hover:underline">
-                  My account
-                </Link>
-              </li>
-              <li>
-                <Link href="/shop" className="hover:text-navy hover:underline">
-                  All products
-                </Link>
-              </li>
-            </ul>
-          </div>
+          <FooterColumn title="Legal" links={[['Terms and conditions', '/terms'], ['Privacy policy', '/privacy']]} />
         </div>
-        <div className="border-t border-rule">
-          <p className="shell py-5 text-[12.5px] text-ink-4">© Hans Biomed. All rights reserved.</p>
+        <div className="border-t border-white/10">
+          <p className="shell py-5 text-[11.5px] text-on-navy-2">© Hans Biomed. All rights reserved.</p>
         </div>
       </div>
     </footer>
+  )
+}
+
+function FooterColumn({ title, links }: { title: string; links: [string, string][] }) {
+  return (
+    <div>
+      <h2 className="text-[13px] font-semibold text-on-navy">{title}</h2>
+      <ul className="mt-4 space-y-2.5 text-[12.5px] text-on-navy-2">
+        {links.map(([label, href]) => (
+          <li key={href}>
+            <Link href={href} className="hover:text-white hover:underline">
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -61,11 +64,11 @@ async function BrandLinks() {
   if (!brands.length) return <div />
   return (
     <div>
-      <h2 className="text-[13px] font-semibold text-ink">Shop by brand</h2>
-      <ul className="mt-4 space-y-2.5 text-[14px] text-ink-3">
+      <h2 className="text-[13px] font-semibold text-on-navy">Shop by brand</h2>
+      <ul className="mt-4 space-y-2.5 text-[13px] text-on-navy-2">
         {brands.map((brand) => (
           <li key={brand.name}>
-            <Link href={`/shop?brand=${encodeURIComponent(brand.name)}`} className="hover:text-navy hover:underline">
+            <Link href={`/shop?brand=${encodeURIComponent(brand.name)}`} className="hover:text-white hover:underline">
               {brand.name}
             </Link>
           </li>
@@ -83,10 +86,10 @@ async function SignInBand() {
     <div className="shell mb-14">
       <div className="flex flex-col items-start justify-between gap-6 rounded-[var(--radius-panel)] bg-navy px-8 py-10 text-on-navy sm:flex-row sm:items-center sm:px-12">
         <div>
-          <h2 className="text-[clamp(22px,2.4vw,30px)] font-semibold leading-tight tracking-[-0.03em]">
+          <h2 className="text-[clamp(18px,2vw,23px)] font-semibold leading-tight tracking-[-0.03em]">
             Ordering for your practice?
           </h2>
-          <p className="mt-2 max-w-xl text-[15px] text-on-navy-2">
+          <p className="mt-2 max-w-xl text-[13.5px] text-on-navy-2">
             Sign in with your Hans Biomed account to see prices and place orders.
           </p>
         </div>

@@ -81,3 +81,46 @@ export function formatMoney(value: number, currency = 'USD') {
     maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
   }).format(value)
 }
+
+export interface CommerceVariant {
+  id: string
+  label: string
+  price: number | null
+  stockQty: number | null
+}
+
+export interface CommerceItem {
+  id: string
+  price: number | null
+  currency: string
+  stockQty: number
+  variants: CommerceVariant[]
+}
+
+/** Variant ids, prices and stock for the signed-in customer (null for a guest). */
+export const getCommerceItems = cache(async (): Promise<Map<string, CommerceItem> | null> => {
+  const session = await getSession()
+  if (!session) return null
+  try {
+    const list = await backendFetch<CommerceProductList>('/products?limit=100')
+    return new Map(
+      list.items.map((item) => [
+        item.id,
+        {
+          id: item.id,
+          price: item.price,
+          currency: item.currency || 'USD',
+          stockQty: item.stockQty,
+          variants: item.variants.map((v) => ({
+            id: v.id,
+            label: v.label || v.variant || 'Standard',
+            price: v.price,
+            stockQty: v.stockQty ?? null,
+          })),
+        },
+      ]),
+    )
+  } catch {
+    return null
+  }
+})
