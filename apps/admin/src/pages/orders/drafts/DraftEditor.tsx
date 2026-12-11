@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { IconArrowLeft, IconClose, IconProductPlaceholder, IconSearch, IconTrash } from '../../products/shared'
+import { IconArrowLeft, IconClose, IconProductPlaceholder, IconSearch } from '../../products/shared'
 import { hideBrokenImage, resolveImageUrl } from '../../products/utils'
 import DraftStatusScale from './DraftStatus'
 import { useDebounced, useRemote } from './useRemote'
@@ -581,9 +581,8 @@ function DraftEditor({ token, canSeeOrders }: DraftEditorProps) {
                 <div className="draft-customer-copy">
                   <p className="draft-customer-name">{customer.name}</p>
                   {customer.practiceName && <p className="draft-customer-sub">{customer.practiceName}</p>}
-                  <p className="draft-customer-sub">
-                    {[customer.email, customer.phone].filter(Boolean).join(' · ')}
-                  </p>
+                  {customer.email && <p className="draft-customer-sub">{customer.email}</p>}
+                  {customer.phone && <p className="draft-customer-sub num">{customer.phone}</p>}
                 </div>
                 {editable && (
                   <button type="button" className="dash-filter-btn" onClick={() => setCustomer(null)}>
@@ -631,7 +630,9 @@ function DraftEditor({ token, canSeeOrders }: DraftEditorProps) {
                             <span className="draft-line-name">
                               <span>{line.name}</span>
                               <span className="products-cell-sub">
-                                {[line.variantLabel, line.sku].filter(Boolean).join(' · ') || ' '}
+                                {[line.variantLabel === 'Default' ? null : line.variantLabel, line.sku]
+                                  .filter(Boolean)
+                                  .join(' · ') || ' '}
                               </span>
                               {short && (
                                 <span className="draft-line-warning">
@@ -667,11 +668,11 @@ function DraftEditor({ token, canSeeOrders }: DraftEditorProps) {
                           <td className="draft-col-remove">
                             <button
                               type="button"
-                              className="products-icon-btn products-icon-btn-danger"
+                              className="dash-filter-btn dash-filter-btn-danger-quiet training-small-btn"
                               aria-label={`Remove ${line.name}`}
                               onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
                             >
-                              <IconTrash />
+                              Remove
                             </button>
                           </td>
                         )}
@@ -704,13 +705,7 @@ function DraftEditor({ token, canSeeOrders }: DraftEditorProps) {
             <p className="navy-panel-total" aria-live="polite">
               {summary ? formatUsd(summary.total) : quoting ? 'Pricing…' : <span className="navy-panel-empty">{formatUsd(0)}</span>}
             </p>
-            <div className="navy-panel-ruler" aria-hidden="true">
-              {Array.from({ length: 41 }, (_, i) => (
-                <span key={i} className={i % 10 === 0 ? 'major' : i % 5 === 0 ? 'mid' : ''} />
-              ))}
-            </div>
-
-            <dl className="navy-panel-lines">
+            <dl className="navy-panel-lines draft-total-lines">
               <dt>
                 Subtotal
                 {lines.length > 0 && (

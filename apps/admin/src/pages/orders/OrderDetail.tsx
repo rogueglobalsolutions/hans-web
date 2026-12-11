@@ -9,6 +9,7 @@ import {
   authHeaders,
   formatCurrency,
   formatDate,
+  shippingMethodLabel,
   titleCase,
   type AdminOrderDetail,
   type OrderStatus,
@@ -17,6 +18,7 @@ import type { Address, DuplicateSource } from './drafts/shared'
 import Avatar from '../../components/Avatar'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import OrderNotes from './OrderNotes'
+import { printPackingSlip } from './packingSlip'
 import '../products/Products.css'
 import './Orders.css'
 
@@ -30,21 +32,17 @@ interface OrderDetailProps {
 }
 
 // Carrier names are acronyms: "ups_ground" reads "UPS Ground", not "Ups Ground".
-const CARRIERS: Record<string, string> = { Ups: 'UPS', Usps: 'USPS', Dhl: 'DHL', Fedex: 'FedEx' }
-
-function shippingMethodLabel(method: string) {
-  return titleCase(method)
-    .split(' ')
-    .map((word) => CARRIERS[word] ?? word)
-    .join(' ')
-}
-
 function addressLines(order: AdminOrderDetail) {
   const { address1, address2, city, state, zipCode, country } = order.shippingAddress
   const lines = [address1, address2, [city, state, zipCode].filter(Boolean).join(', '), country].filter(
     (line): line is string => Boolean(line && line.trim()),
   )
   return lines.length ? lines : ['No shipping address on file']
+}
+
+/** UPS often writes scans in capitals ("DELIVERED"); show them in sentence case. */
+function upsWords(text: string) {
+  return text === text.toUpperCase() ? text.charAt(0) + text.slice(1).toLowerCase() : text
 }
 
 function ManualTrackingForm({
@@ -135,7 +133,17 @@ function ManualTrackingForm({
   )
 }
 
-type ConfirmKind = 'cancel' | 'refund' | 'cancellation-approve' | 'cancellation-decline' | 'archive' | 'unarchive'
+type ConfirmKind =
+  | 'cancel'
+  | 'refund'
+  | 'cancellation-approve'
+  | 'cancellation-decline'
+  | 'archive'
+  | 'unarchive'
+  | 'verify'
+  | 'status-processing'
+  | 'status-shipped'
+  | 'status-delivered'
 
 function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps) {
   const [order, setOrder] = useState<AdminOrderDetail | null>(null)
@@ -143,6 +151,7 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
   const [loadError, setLoadError] = useState('')
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [actionError, setActionError] = useState('')
+  const [upsCheck, setUpsCheck] = useState('')
   const [confirming, setConfirming] = useState<ConfirmKind | null>(null)
   const navigate = useNavigate()
   // Loading is derived from which request last finished, so the effect never sets state synchronously.
@@ -223,17 +232,28 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
     return json.data
   }
 
-  const handleVerify = () =>
-    runAction('verify', () => postJson(`/api/admin/commerce/orders/${id}/verify`, { note: 'Verified from Hans Web' }))
+  // Asks UPS for the package's latest scan now instead of waiting for the hourly check.
+  const handleCheckUps = () =>
+    runAction('ups-check', async () => {
+      setUpsCheck('')
+      const res = await fetch(`${API_BASE_URL}/api/admin/commerce/orders/${id}/tracking/refresh`, {
+        method: 'POST',
+        headers: authHeaders(token, true),
+      })
+      const json = await res.json()
+      if (!res.ok || !json.success) throw new Error(json.message || 'Could not check UPS')
+      const tracking = json.tracking as { description: string; changed: boolean } | undefined
+      if (tracking && !tracking.changed) setUpsCheck(`UPS says “${tracking.description}”. Nothing to update.`)
+    })
 
-  const handleSetStatus = (status: OrderStatus) => {
+  const statusRequest = (status: OrderStatus) => {
     const body: Record<string, unknown> =
       status === 'shipped'
         ? { status, fulfillmentStatus: 'FULFILLED', deliveryStatus: 'IN_TRANSIT', note: 'Marked shipped from Hans Web' }
         : status === 'delivered'
         ? { status, fulfillmentStatus: 'FULFILLED', deliveryStatus: 'DELIVERED', note: 'Marked delivered from Hans Web' }
         : { status, note: `Marked ${status} from Hans Web` }
-    return runAction(`status-${status}`, () => patchJson(`/api/admin/commerce/orders/${id}/status`, body))
+    return patchJson(`/api/admin/commerce/orders/${id}/status`, body)
   }
 
   // Consequential actions ask first in a modal; the request runs only from its confirm button.
@@ -247,6 +267,10 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
       postJson(`/api/admin/commerce/orders/${id}/cancellation/decline`, { note: 'Declined from Hans Web' }),
     archive: () => postJson(`/api/admin/commerce/orders/${id}/archive`, { note: 'Archived from Hans Web' }),
     unarchive: () => postJson(`/api/admin/commerce/orders/${id}/unarchive`, { note: 'Unarchived from Hans Web' }),
+    verify: () => postJson(`/api/admin/commerce/orders/${id}/verify`, { note: 'Verified from Hans Web' }),
+    'status-processing': () => statusRequest('processing'),
+    'status-shipped': () => statusRequest('shipped'),
+    'status-delivered': () => statusRequest('delivered'),
   }
 
   const ask = (kind: ConfirmKind) => {
@@ -370,6 +394,12 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
   const archivedAt = archivedAtOf(order)
   // Only finished orders are archived: an open order hidden from the list could be forgotten.
   const canArchive = !archivedAt && (order.status === 'delivered' || order.status === 'cancelled')
+  // History is newest first; the latest UPS entry is what the hourly check last found.
+  const upsUpdate = order.statusHistory?.find((e) => e.action === 'ups_tracking' || e.action === 'ups_exception')
+  const isUpsNumber = /^1Z[0-9A-Z]{16}$/i.test(order.trackingNumber?.trim() ?? '')
+  const canCheckUps =
+    isUpsNumber && (!order.courierName || /ups/i.test(order.courierName)) &&
+    (order.status === 'processing' || order.status === 'shipped')
 
   return (
     <>
@@ -525,6 +555,15 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
             >
               {actionLoading === 'ups-label' ? 'Generating…' : 'Generate UPS label'}
             </button>
+            <button
+              type="button"
+              className="dash-filter-btn"
+              onClick={() => printPackingSlip(order)}
+              disabled={order.status === 'cancelled'}
+              title="What goes in the box and where it goes, for the person packing. No prices."
+            >
+              Print packing slip
+            </button>
             <ManualTrackingForm
               token={token}
               orderId={id}
@@ -588,7 +627,30 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
                 'Not added'
               )}
             </dd>
+            {upsUpdate && (
+              <>
+                <dt>Last UPS update</dt>
+                <dd className={upsUpdate.action === 'ups_exception' ? 'orders-ups-exception' : undefined}>
+                  {upsWords(upsUpdate.note?.replace(/^UPS:\s*/, '') ?? '—')} · {formatDate(upsUpdate.createdAt)}
+                </dd>
+              </>
+            )}
           </dl>
+          {canCheckUps && (
+            <div className="orders-ups-check">
+              <button
+                type="button"
+                className="dash-filter-btn"
+                onClick={handleCheckUps}
+                disabled={actionLoading === 'ups-check'}
+              >
+                {actionLoading === 'ups-check' ? 'Checking…' : 'Check UPS now'}
+              </button>
+              <p className="orders-ups-hint">
+                {upsCheck || 'UPS is checked every hour. The order moves to Shipped and Delivered on its own.'}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="products-card orders-detail-card">
@@ -613,7 +675,7 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
             <button
               type="button"
               className="dash-filter-btn"
-              onClick={handleVerify}
+              onClick={() => ask('verify')}
               disabled={actionLoading === 'verify' || order.verificationStatus === 'verified'}
             >
               {actionLoading === 'verify' ? 'Verifying…' : 'Verify'}
@@ -621,24 +683,24 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
             <button
               type="button"
               className="dash-filter-btn"
-              onClick={() => handleSetStatus('processing')}
-              disabled={actionLoading === 'status-processing' || order.status === 'processing' || order.status === 'cancelled'}
+              onClick={() => ask('status-processing')}
+              disabled={actionLoading === 'status-processing' || order.status !== 'pending'}
             >
               Mark Processing
             </button>
             <button
               type="button"
               className="dash-filter-btn"
-              onClick={() => handleSetStatus('shipped')}
-              disabled={actionLoading === 'status-shipped' || order.status === 'shipped' || order.status === 'cancelled'}
+              onClick={() => ask('status-shipped')}
+              disabled={actionLoading === 'status-shipped' || order.status !== 'processing'}
             >
               Mark Shipped
             </button>
             <button
               type="button"
               className="dash-filter-btn"
-              onClick={() => handleSetStatus('delivered')}
-              disabled={actionLoading === 'status-delivered' || order.status === 'delivered' || order.status === 'cancelled'}
+              onClick={() => ask('status-delivered')}
+              disabled={actionLoading === 'status-delivered' || order.status !== 'shipped'}
             >
               Mark Delivered
             </button>
@@ -773,6 +835,67 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
                   </p>
                   <p className="dialog-hint">
                     You can open it again with &ldquo;Show archived&rdquo; in Orders, and unarchive it from there.
+                  </p>
+                </>
+              ),
+            },
+            verify: {
+              title: `Verify order ${order.orderNumber}?`,
+              label: 'Verify order',
+              busy: 'Verifying…',
+              body: (
+                <>
+                  <p className="dialog-copy">
+                    You confirm that this order, {who}&rsquo;s details and the shipping address are correct. The order
+                    status itself does not change.
+                  </p>
+                  <p className="dialog-hint">Only a verified order can be marked Shipped, by you or by UPS tracking.</p>
+                </>
+              ),
+            },
+            'status-processing': {
+              title: `Mark order ${order.orderNumber} as Processing?`,
+              label: 'Mark Processing',
+              busy: 'Saving…',
+              body: (
+                <>
+                  <p className="dialog-copy">
+                    The order moves to Processing: it is paid and being prepared. {who} gets a notification in the app.
+                  </p>
+                  <p className="dialog-hint">Only a paid, pending order can move to Processing.</p>
+                </>
+              ),
+            },
+            'status-shipped': {
+              title: `Mark order ${order.orderNumber} as Shipped?`,
+              label: 'Mark Shipped',
+              busy: 'Saving…',
+              body: (
+                <>
+                  <p className="dialog-copy">
+                    The order moves to Shipped and its delivery to In transit, with today as the ship date. {who} gets a
+                    notification in the app.
+                  </p>
+                  <p className="dialog-hint">
+                    {isUpsNumber
+                      ? 'This order has a UPS tracking number, so UPS tracking does this on its own at the first scan. Use this only if UPS has not.'
+                      : 'The order must be verified and have a tracking number first.'}
+                  </p>
+                </>
+              ),
+            },
+            'status-delivered': {
+              title: `Mark order ${order.orderNumber} as Delivered?`,
+              label: 'Mark Delivered',
+              busy: 'Saving…',
+              body: (
+                <>
+                  <p className="dialog-copy">
+                    The order moves to Delivered with today as the delivery date. {who} gets a notification in the app.
+                  </p>
+                  <p className="dialog-hint">
+                    {isUpsNumber ? 'UPS tracking does this on its own when UPS reports the delivery. ' : ''}A delivered
+                    order&rsquo;s status cannot be changed again.
                   </p>
                 </>
               ),

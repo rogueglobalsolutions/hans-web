@@ -122,3 +122,13 @@ export function titleCase(value: string) {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ')
 }
+
+const CARRIERS: Record<string, string> = { Ups: 'UPS', Usps: 'USPS', Dhl: 'DHL', Fedex: 'FedEx' }
+
+/** "UPS_WORLDWIDE_SAVER" -> "UPS Worldwide Saver". */
+export function shippingMethodLabel(method: string) {
+  return titleCase(method.toLowerCase())
+    .split(' ')
+    .map((word) => CARRIERS[word] ?? word)
+    .join(' ')
+}

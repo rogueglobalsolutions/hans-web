@@ -1239,3 +1239,24 @@
     }
   }
 }
+
+/* Automatic UPS tracking: last scan, exception warning, manual check */
+.orders-ups-exception {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.orders-ups-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.orders-ups-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  max-width: 44ch;
+}

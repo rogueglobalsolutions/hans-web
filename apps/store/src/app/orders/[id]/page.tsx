@@ -6,6 +6,7 @@ import { backendFetch } from '@/lib/api'
 import { requireUser } from '@/lib/auth'
 import { formatMoney, productImage } from '@/lib/catalog'
 import { orderDate, statusTone } from '@/lib/orders'
+import OrderTracking, { type Tracking } from '@/components/OrderTracking'
 
 export const metadata: Metadata = { title: 'Order' }
 
@@ -22,6 +23,7 @@ interface Order {
   cardAmount: number
   totalAmount: number
   trackingNumber: string | null
+  tracking?: Tracking | null
   shippingAddress: { address1: string; address2: string; city: string; state: string; zipCode: string; country: string }
   items: { id: string; productName: string; variantLabel: string | null; quantity: number; lineTotal: number; imageUrl?: string | null }[]
 }
@@ -73,6 +75,10 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
         <span className={`chip ${statusTone(status)}`}>{status}</span>
       </div>
       {order.createdAt && <p className="mt-1 text-[12.5px] text-ink-3">Placed {orderDate(order.createdAt)}</p>}
+      {/* Delivery first: once paid, "where is my parcel" is the question this page answers. */}
+      {status !== 'Cancelled' && status !== 'Pending Payment' && (
+        <OrderTracking status={status} tracking={order.tracking ?? null} />
+      )}
       <ul className="mt-6 divide-y divide-rule rounded-[var(--radius-card)] border border-card-border bg-plate">
         {order.items.map((item) => {
           const image = productImage(item.imageUrl)
@@ -94,24 +100,13 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
       <dl className="mt-4 ml-auto max-w-xs space-y-1.5 text-[13px]">
         <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd className="tabular-nums">{formatMoney(order.subtotal)}</dd></div>
         <div className="flex justify-between"><dt className="text-ink-2">Shipping</dt><dd className="tabular-nums">{formatMoney(order.shippingFee)}</dd></div>
-        {order.creditApplied > 0 && <div className="flex justify-between text-good"><dt>Credits</dt><dd className="tabular-nums">âˆ’{formatMoney(order.creditApplied)}</dd></div>}
+        {order.creditApplied > 0 && <div className="flex justify-between text-good"><dt>Credits</dt><dd className="tabular-nums">−{formatMoney(order.creditApplied)}</dd></div>}
         <div className="flex justify-between border-t border-rule pt-2 font-semibold"><dt>Paid by card</dt><dd className="tabular-nums">{formatMoney(order.cardAmount)}</dd></div>
       </dl>
       <p className="mt-6 text-[12.5px] text-ink-2">
         Shipping to {a.address1}{a.address2 ? `, ${a.address2}` : ''}, {a.city}, {a.state} {a.zipCode}, {a.country}
       </p>
-      {order.trackingNumber && (
-        <p className="mt-1 text-[12.5px] text-ink-2">
-          Tracking{order.courierName ? ` (${order.courierName})` : ''}:{' '}
-          {order.trackingUrl ? (
-            <a href={order.trackingUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy underline">
-              {order.trackingNumber}
-            </a>
-          ) : (
-            order.trackingNumber
-          )}
-        </p>
-      )}
+
       <div className="mt-8 flex flex-wrap gap-3">
         <Link href="/orders" className="btn border border-navy bg-plate text-navy hover:bg-navy-wash">All my orders</Link>
         <Link href="/shop" className="btn btn-primary">Continue shopping</Link>

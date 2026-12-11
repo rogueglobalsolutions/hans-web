@@ -214,7 +214,7 @@
   border-top: 1px solid var(--rule);
 
   td {
-    vertical-align: top;
+    vertical-align: middle;
     white-space: normal;
   }
 
@@ -224,7 +224,7 @@
   }
 
   .draft-col-qty {
-    width: 96px;
+    width: 84px;
   }
 
   .draft-col-money {
@@ -233,10 +233,59 @@
     white-space: nowrap;
   }
 
-  .draft-col-remove {
-    width: 52px;
-    padding-left: 0;
+  td.draft-col-money {
+    font-family: var(--mono);
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
+
+  .draft-col-remove {
+    width: 92px;
+    text-align: right;
+  }
+}
+
+/* The two panel actions share one height, so they read as a pair. */
+.navy-panel .dash-filter-btn.navy-panel-send,
+.navy-panel .navy-panel-save {
+  height: 40px;
+}
+
+.navy-panel .navy-panel-actions {
+  margin-top: 16px;
+}
+
+/* Row action: the small 28px quiet-danger button from the shared row-button family. */
+.draft-lines .draft-col-remove .dash-filter-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.draft-lines th.draft-col-qty,
+.draft-lines td.draft-col-qty {
+  text-align: center;
+}
+
+/* Narrow screens: the Change button drops under the details, so the email never breaks mid-word. */
+@media (max-width: 520px) {
+  .draft-customer {
+    flex-wrap: wrap;
+  }
+
+  .draft-customer .draft-customer-copy {
+    flex: 1 1 calc(100% - 60px);
+  }
+
+  .draft-customer > .dash-filter-btn {
+    margin-left: 60px;
+  }
+}
+
+/* Line thumbnails sit in a ground well, so a white product shot does not dissolve into the card. */
+.draft-lines .products-thumb {
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 
 .draft-line-name {
@@ -253,7 +302,23 @@
 }
 
 .draft-qty-input {
-  width: 72px;
+  width: 64px;
+  text-align: center;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Order total panel: the figure, a hairline, then the lines it is made of. */
+.draft-total-lines {
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+
+  dd {
+    text-align: right;
+    font-family: var(--mono);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
 }
 
 .draft-empty-lines {
