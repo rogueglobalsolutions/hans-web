@@ -264,6 +264,111 @@
   animation: tick 260ms var(--ease-out-expo) both;
 }
 
+/* Cart line: rows sit 12px apart; a removed line fades and folds its height away (grid rows
+   1fr → 0fr) so the lines below slide up instead of jumping. Leaving is faster than arriving. */
+.cart-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: 12px;
+  transition:
+    grid-template-rows 300ms var(--ease-out-expo),
+    margin-top 300ms var(--ease-out-expo),
+    opacity 180ms ease-out,
+    translate 300ms var(--ease-out-expo);
+}
+.cart-row:first-child {
+  margin-top: 0;
+}
+.cart-row[data-leaving] {
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  opacity: 0;
+  translate: -16px 0;
+  pointer-events: none;
+}
+
+/* Full-screen auth pages (AuthShell's main.auth-page) take the whole window: no header or footer. */
+body:has(.auth-page) .site-chrome {
+  display: none;
+}
+
+/* Shop filter: chips ease between states; while a newly picked filter loads, the current
+   results dim (no layout change) so the tap is acknowledged before the list swaps. */
+.filter-chip {
+  transition:
+    background-color 220ms var(--ease-out-expo),
+    color 220ms var(--ease-out-expo),
+    box-shadow 220ms var(--ease-out-expo),
+    scale 160ms var(--ease-out-expo);
+}
+.filter-chip:active {
+  scale: 0.96;
+}
+.filter-results {
+  transition: opacity 200ms ease-out;
+}
+main:has(.filter-chips[data-pending]) .filter-results {
+  opacity: 0.5;
+  transition-delay: 80ms;
+}
+
+/* Phone menu: the panel drops 8px into place over a dimming page; it opens in 240ms and leaves in
+   150ms. Hidden states use visibility so the closed menu is out of the tab order and hit-testing. */
+.menu-panel,
+.menu-scrim {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 150ms ease-in,
+    translate 150ms ease-in,
+    visibility 0s linear 150ms;
+}
+.menu-panel {
+  translate: 0 -8px;
+}
+.menu-panel.is-open,
+.menu-scrim.is-open {
+  visibility: visible;
+  opacity: 1;
+  translate: none;
+  transition:
+    opacity 240ms var(--ease-out-expo),
+    translate 240ms var(--ease-out-expo),
+    visibility 0s;
+}
+
+/* Loading placeholders: a slow band of light crosses a navy-tinted plate, like light on the
+   porcelain ground. The band is its own layer (transform only). */
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-navy-tint);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.7) 50%, transparent 80%);
+  animation: shimmer 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.skeleton-dark {
+  background: var(--color-navy);
+}
+@keyframes skeleton-breathe {
+  to {
+    opacity: 0.6;
+  }
+}
+.skeleton-dark::after {
+  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.09) 50%, transparent 80%);
+}
+
 /* Order placed: the ring and tick draw once. */
 @keyframes draw {
   to {
@@ -307,6 +412,17 @@
   animation: suggest-in 180ms var(--ease-out-expo) both;
   transform-origin: top center;
 }
+/* Each new set of results arrives top to bottom, 25ms apart, capped at the sixth row. */
+@keyframes suggest-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.suggest-item {
+  animation: suggest-item-in 220ms var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 25ms);
+}
 
 @keyframes photo-in {
   from {
@@ -316,8 +432,35 @@
     opacity: 1;
   }
 }
-.gallery-photo {
-  animation: photo-in 260ms ease-out both;
+/* Product photo: fades in once loaded; a newly chosen photo fades in over the previous one. */
+.gallery-fade {
+  animation: photo-in 320ms ease-out both;
+}
+
+/* A full-bleed background photo eases in from a slightly closer crop, like a camera settling. */
+@keyframes bg-settle {
+  from {
+    opacity: 0;
+    scale: 1.06;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+.bg-settle {
+  animation: bg-settle 1400ms var(--ease-out-expo) both;
+}
+
+/* View transitions (sign-in ↔ reset crossfade) use the store's own easing, not the UA's. The shop
+   card → product photo flight is a FLIP in lib/morph.ts, because the product page streams first. */
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-out-expo);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
 }
 
 @keyframes spin {
@@ -332,6 +475,148 @@
   border: 2px solid currentColor;
   border-right-color: transparent;
   animation: spin 700ms linear infinite;
+}
+
+/*
+ * Sign-in and password reset. One authored moment: the photo panel opens like a curtain and the
+ * headline unmasks over it. After that, only slow ambient motion: the photo breathes, the glass
+ * card floats, and both drift a few pixels against each other with the pointer (--px/--py).
+ */
+@keyframes curtain {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.auth-curtain {
+  animation: curtain 1100ms var(--ease-out-expo) both;
+  --px: 0;
+  --py: 0;
+}
+.auth-title {
+  animation: unmask 900ms var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+.auth-layer {
+  translate: calc(var(--px) * -14px) calc(var(--py) * -10px);
+  transition: translate 900ms var(--ease-out-expo);
+}
+.auth-card {
+  translate: calc(var(--px) * 10px) calc(var(--py) * 8px);
+  transition: translate 900ms var(--ease-out-expo);
+}
+@keyframes breathe {
+  to {
+    scale: 1.05;
+  }
+}
+.auth-breathe {
+  animation: breathe 16s ease-in-out 1.4s infinite alternate;
+}
+@keyframes float {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+.auth-float {
+  animation: float 7s ease-in-out 1.6s infinite;
+}
+@keyframes orb {
+  to {
+    transform: translate(-28px, 22px) scale(1.08);
+  }
+}
+.auth-orb {
+  animation: orb 14s ease-in-out infinite alternate;
+}
+
+/* Modal dialogs rise in over a fading backdrop. */
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+.pro-dialog[open] {
+  animation: dialog-in 320ms var(--ease-out-expo);
+}
+.pro-dialog[open]::backdrop {
+  animation: backdrop-in 240ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pro-dialog[open] {
+    animation: backdrop-in 200ms linear;
+  }
+}
+
+/* Native selects drawn like the text fields, with the store's own chevron. */
+.select-chevron {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238a94a8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
+}
+
+/* Fields: the leading icon takes the accent when its field has focus. */
+.auth-field:focus-within .auth-field-icon {
+  color: var(--color-navy);
+}
+
+/* A rejected submit gives the message a short horizontal shake. */
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+.shake {
+  animation: shake 360ms var(--ease-out-expo) both;
+}
+
+/* Primary auth button: a light sheen crosses it on hover. */
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.btn-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.22) 50%, transparent 65%);
+  translate: -110% 0;
+  pointer-events: none;
+}
+.btn-sheen:hover::after {
+  translate: 110% 0;
+  transition: translate 750ms var(--ease-out-expo);
+}
+
+/* Password reset steps: the progress bar fills rather than switching colour. */
+.step-fill {
+  transform-origin: left center;
+  transition: transform 520ms var(--ease-out-expo);
+}
+
+/* Moving between sign-in and reset: the photo and the form crossfade in place. */
+::view-transition-old(auth-photo),
+::view-transition-old(auth-form) {
+  animation: photo-in 160ms ease-in reverse both;
+}
+::view-transition-new(auth-photo),
+::view-transition-new(auth-form) {
+  animation: photo-in 360ms var(--ease-out-expo) both;
 }
 
 @supports (animation-timeline: view()) {
@@ -381,6 +666,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bg-settle {
+    animation: photo-in 400ms linear both;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 0s;
+  }
   :root {
     --rise-y: 0px;
   }
@@ -395,11 +686,52 @@
     animation: rise 300ms linear both;
   }
   .reveal,
-  .drift {
+  .drift,
+  .auth-breathe,
+  .auth-float,
+  .auth-orb,
+  .shake {
     animation: none;
+  }
+  .auth-curtain {
+    animation: photo-in 400ms linear both;
+  }
+  .auth-title {
+    animation: rise 300ms linear both;
+    animation-delay: var(--d, 0ms);
+  }
+  .auth-layer,
+  .auth-card {
+    translate: none;
+  }
+  .btn-sheen::after {
+    display: none;
   }
   .suggest-panel {
     animation: tick 160ms linear both;
+  }
+  .suggest-item {
+    animation: photo-in 160ms linear both;
+  }
+  .menu-panel,
+  .menu-panel.is-open {
+    translate: none;
+  }
+  .filter-chip:active {
+    scale: none;
+  }
+  .cart-row {
+    transition: opacity 180ms linear;
+  }
+  .cart-row[data-leaving] {
+    translate: none;
+  }
+  /* No moving band; the plate breathes gently so loading still reads as loading. */
+  .skeleton::after {
+    display: none;
+  }
+  .skeleton {
+    animation: skeleton-breathe 1.8s ease-in-out infinite alternate;
   }
   .pop {
     animation: tick 200ms linear both;
@@ -411,8 +743,7 @@
   }
   .spinner {
     animation-duration: 1800ms;
-  }
-  .btn,
+  }  .btn,
   .btn:active,
   .btn svg {
     transition: none !important;

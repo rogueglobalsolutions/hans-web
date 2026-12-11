@@ -33,8 +33,8 @@ function clean(value: unknown): CartLine[] {
   return out
 }
 
-export async function getCart(): Promise<CartLine[]> {
-  const value = (await cookies()).get(COOKIE_NAME)?.value
+async function readLines(name: string): Promise<CartLine[]> {
+  const value = (await cookies()).get(name)?.value
   if (!value) return []
   try {
     return clean(JSON.parse(value))
@@ -43,19 +43,39 @@ export async function getCart(): Promise<CartLine[]> {
   }
 }
 
-export async function saveCart(lines: CartLine[]): Promise<void> {
+async function writeLines(name: string, lines: CartLine[], maxAge: number): Promise<void> {
   const jar = await cookies()
   if (!lines.length) {
-    jar.delete(COOKIE_NAME)
+    jar.delete(name)
     return
   }
-  jar.set(COOKIE_NAME, JSON.stringify(clean(lines)), {
+  jar.set(name, JSON.stringify(clean(lines)), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
-    maxAge: 30 * 24 * 60 * 60,
+    maxAge,
   })
+}
+
+export const getCart = () => readLines(COOKIE_NAME)
+export const saveCart = (lines: CartLine[]) => writeLines(COOKIE_NAME, lines, 30 * 24 * 60 * 60)
+
+/**
+ * "Buy now" checks out one product on its own, leaving the cart as it was. The line lives in a
+ * separate short-lived cookie that checkout reads when it is opened with `?buy=1`.
+ */
+const BUY_NOW_COOKIE = 'hans_store_buy_now'
+export const getBuyNow = () => readLines(BUY_NOW_COOKIE)
+export const saveBuyNow = (lines: CartLine[]) => writeLines(BUY_NOW_COOKIE, lines.slice(0, 1), 60 * 60)
+
+export type CheckoutMode = 'cart' | 'buy'
+export const getCheckoutLines = (mode: CheckoutMode) => (mode === 'buy' ? getBuyNow() : getCart())
+export const clearCheckoutLines = (mode: CheckoutMode) => (mode === 'buy' ? saveBuyNow([]) : saveCart([]))
+
+/** Signing out empties both, so the next person on this browser does not inherit them. */
+export async function clearAllLines(): Promise<void> {
+  await Promise.all([saveCart([]), saveBuyNow([])])
 }
 
 export const MAX_LINE_QTY = MAX_QTY

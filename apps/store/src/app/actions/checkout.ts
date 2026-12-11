@@ -2,7 +2,7 @@
 
 import { ApiError, backendFetch } from '@/lib/api'
 import { getCurrentUser } from '@/lib/auth'
-import { getCart, saveCart } from '@/lib/cart'
+import { clearCheckoutLines, getCheckoutLines, type CheckoutMode } from '@/lib/cart'
 
 export type ShippingMethod = 'GROUND' | 'SECOND_DAY_AIR'
 
@@ -16,6 +16,8 @@ export interface CheckoutInput {
   shippingMethod: ShippingMethod
   applyCredits: boolean
   notes?: string
+  /** 'buy' checks out the single "Buy now" line instead of the cart. */
+  mode?: CheckoutMode
 }
 
 export interface Quote {
@@ -38,8 +40,8 @@ function fail(error: unknown, fallback: string): { ok: false; error: string } {
 async function body(input: CheckoutInput) {
   const user = await getCurrentUser()
   if (!user || user.role !== 'MED') throw new ApiError('Only verified medical accounts can place orders.', 403)
-  const lines = await getCart()
-  if (!lines.length) throw new ApiError('Your cart is empty.', 400)
+  const lines = await getCheckoutLines(input.mode === 'buy' ? 'buy' : 'cart')
+  if (!lines.length) throw new ApiError(input.mode === 'buy' ? 'This checkout has expired. Open the product and choose Buy now again.' : 'Your cart is empty.', 400)
   return {
     items: lines.map((l) => ({ productId: l.p, variantId: l.v ?? undefined, quantity: l.q })),
     shippingAddress1: input.address1.trim(),
@@ -83,13 +85,14 @@ export async function createIntent(input: CheckoutInput, expectedCents: number):
   }
 }
 
-export async function finalizeOrder(paymentIntentId: string): Promise<Result<{ orderId: string }>> {
+export async function finalizeOrder(paymentIntentId: string, mode: CheckoutMode = 'cart'): Promise<Result<{ orderId: string }>> {
   try {
     const data = await backendFetch<{ order?: { id?: string } }>('/orders/confirm', {
       method: 'POST',
       body: JSON.stringify({ paymentIntentId }),
     })
-    await saveCart([])
+    // Only what was paid for is cleared: a "Buy now" order leaves the cart as it was.
+    await clearCheckoutLines(mode === 'buy' ? 'buy' : 'cart')
     return { ok: true, data: { orderId: String(data.order?.id ?? '') } }
   } catch (e) {
     return fail(e, 'Your payment went through but we could not confirm the order yet. Do not pay again; check your orders or contact us.')

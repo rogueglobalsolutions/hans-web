@@ -3,6 +3,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { removeLine, setLineQuantity } from '@/app/actions/cart'
+import { CartRow } from '@/components/CartRow'
+import { CountUp } from '@/components/CountUp'
 import { getCurrentUser } from '@/lib/auth'
 import { getCart, lineKey } from '@/lib/cart'
 import { formatMoney, getCommerceItems, getStorefront, productImage } from '@/lib/catalog'
@@ -13,7 +15,7 @@ export default function CartPage() {
   return (
     <main className="shell py-10">
       <h1 className="text-[clamp(23px,2.9vw,31px)] font-semibold tracking-[-0.03em]">Your cart</h1>
-      <Suspense fallback={<div className="mt-8 h-64 animate-pulse rounded-[var(--radius-panel)] bg-plate" />}>
+      <Suspense fallback={<div className="mt-8 h-64 skeleton rounded-[var(--radius-panel)]" />}>
         <Cart />
       </Suspense>
     </main>
@@ -59,12 +61,13 @@ async function Cart() {
 
   return (
     <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col">
         {rows.map(({ line, product, variant, unit, stock, missing }) => {
           const key = lineKey(line)
           const src = productImage(product?.imageUrl)
           return (
-            <li key={key} className="flex gap-4 rounded-[var(--radius-card)] border border-card-border bg-plate p-4">
+            <CartRow key={key}>
+            <div className="flex gap-4 rounded-[var(--radius-card)] border border-card-border bg-plate p-4">
               <div className="relative size-24 shrink-0 overflow-hidden rounded-[10px] bg-well">
                 {src && <Image src={src} alt="" fill sizes="96px" className="object-cover" />}
               </div>
@@ -91,13 +94,14 @@ async function Cart() {
                       +
                     </button>
                   </form>
-                  <form action={removeLine}>
+                  <form action={removeLine} data-remove>
                     <input type="hidden" name="key" value={key} />
                     <button className="text-[11.5px] font-medium text-ink-3 underline-offset-2 hover:text-crimson-deep hover:underline">Remove</button>
                   </form>
                 </div>
               </div>
-            </li>
+            </div>
+            </CartRow>
           )
         })}
       </ul>
@@ -106,7 +110,9 @@ async function Cart() {
         <h2 className="text-[14.5px] font-semibold">Order summary</h2>
         <dl className="mt-4 flex items-center justify-between text-[13.5px]">
           <dt className="text-ink-2">Subtotal</dt>
-          <dd className="font-semibold tabular-nums">{formatMoney(subtotal)}</dd>
+          <dd>
+            <CountUp value={subtotal} className="font-semibold tabular-nums" />
+          </dd>
         </dl>
         <p className="mt-2 text-[11.5px] text-ink-3">Shipping and any credits are worked out at checkout.</p>
         {user.role === 'MED' ? (

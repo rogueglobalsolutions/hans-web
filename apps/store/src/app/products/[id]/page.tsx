@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
@@ -8,10 +9,49 @@ import { ProductCard } from '@/components/ProductCard'
 import { getCurrentUser } from '@/lib/auth'
 import { formatMoney, getCommerceItems, getPriceBook, getStorefront, productImage } from '@/lib/catalog'
 
+/** First paragraph of the description as one line, cut at a word near 160 characters. */
+function summary(text: string | null | undefined): string | undefined {
+  const first = (text ?? '').split(/\n{2,}/).map((p) => p.replace(/\s+/g, ' ').trim()).find(Boolean)
+  if (!first) return undefined
+  if (first.length <= 160) return first
+  const cut = first.slice(0, 157)
+  return `${cut.slice(0, cut.lastIndexOf(' ') > 100 ? cut.lastIndexOf(' ') : 157).replace(/[,;:.\s]+$/, '')}…`
+}
+
+// Title, description and share preview per product. Uses only the public catalog (no prices,
+// nothing about the visitor), so every visitor and crawler gets the same tags.
+export async function generateMetadata({ params }: PageProps<'/products/[id]'>): Promise<Metadata> {
+  const { id } = await params
+  let product
+  try {
+    product = (await getStorefront()).products.find((p) => p.id === id)
+  } catch {
+    return { title: 'Product' }
+  }
+  // notFound() in the page already adds a noindex tag.
+  if (!product) return { title: 'Product not found' }
+
+  const title = product.brand && !product.name.toLowerCase().includes(product.brand.toLowerCase())
+    ? `${product.name} by ${product.brand}`
+    : product.name
+  const description =
+    summary(product.description) ?? `${product.name}${product.brand ? ` from ${product.brand}` : ''}, sold by Hans Biomed to licensed medical professionals.`
+  const images = product.images.map(productImage).filter((src): src is string => !!src).slice(0, 4)
+  const url = `/products/${product.id}`
+
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'website', url, title, description, siteName: 'Hans Biomed Store', images: images.map((src) => ({ url: src, alt: product.name })) },
+    twitter: { card: images.length ? 'summary_large_image' : 'summary', title, description, images },
+  }
+}
+
 export default function ProductPage({ params }: PageProps<'/products/[id]'>) {
   return (
     <main className="shell flex flex-col gap-16 pt-6">
-      <Suspense fallback={<div aria-busy="true" className="min-h-[560px] animate-pulse rounded-[var(--radius-panel)] bg-plate" />}>
+      <Suspense fallback={<div aria-busy="true" className="min-h-[560px] skeleton rounded-[var(--radius-panel)]" />}>
         <Product params={params} />
       </Suspense>
     </main>
@@ -33,10 +73,15 @@ async function Product({ params }: { params: PageProps<'/products/[id]'>['params
   const price = prices?.get(product.id)
   const user = await getCurrentUser()
   const commerce = (await getCommerceItems())?.get(product.id)
-  const variantOptions: VariantOption[] = (commerce?.variants ?? []).map((v) => ({
+  // Options read cheapest first (1 pouch, 20 pouches, 40 ...), whatever order they were created in.
+  const sortedVariants = [...(commerce?.variants ?? [])].sort(
+    (a, b) => (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY),
+  )
+  const variantOptions: VariantOption[] = sortedVariants.map((v) => ({
     id: v.id,
     label: v.label,
     price: v.price != null ? formatMoney(v.price, commerce?.currency) : null,
+    amount: v.price ?? null,
     inStock: (v.stockQty ?? commerce?.stockQty ?? 0) > 0,
   }))
   const images = product.images.map(productImage).filter((src): src is string => !!src)
@@ -47,7 +92,10 @@ async function Product({ params }: { params: PageProps<'/products/[id]'>['params
   const paragraphs = (product.description ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
 
   const saleOff = price?.compareAtPrice != null && price.price != null && price.compareAtPrice > price.price
-  const canBuy = !!user && !!commerce && user.role === 'MED'
+  // Every signed-in account gets the buy box; a general account is told, when it tries, that only
+  // licensed medical professionals can order.
+  const canBuy = !!user && !!commerce
+  const canOrder = user?.role === 'MED'
 
   return (
     <>
@@ -92,7 +140,7 @@ async function Product({ params }: { params: PageProps<'/products/[id]'>['params
                   Options
                 </h2>
                 <ul className="mt-3 divide-y divide-rule overflow-hidden rounded-[var(--radius-card)] border border-card-border bg-plate">
-                  {(commerce?.variants.length ? commerce.variants : product.variants.map((label) => ({ id: label, label, price: null, stockQty: null }))).map((v) => (
+                  {(sortedVariants.length ? sortedVariants : product.variants.map((label) => ({ id: label, label, price: null, stockQty: null }))).map((v) => (
                     <li key={v.id} className="flex items-center justify-between gap-4 px-4 py-3 text-[13.5px]">
                       <span className="font-medium text-ink">{v.label}</span>
                       <span className="flex items-center gap-4 text-ink-3">
@@ -127,7 +175,8 @@ async function Product({ params }: { params: PageProps<'/products/[id]'>['params
               </div>
             </div>
 
-            {!prices ? (
+            {/* Buyers get a live price inside AddToCart (it follows the chosen option); others see the range here. */}
+            {canBuy ? null : !prices ? (
               <div className="rounded-[var(--radius-card)] bg-well p-4">
                 <p className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
                   <IconLock width={17} height={17} className="text-navy" />
@@ -151,11 +200,16 @@ async function Product({ params }: { params: PageProps<'/products/[id]'>['params
               <p className="text-[13.5px] text-ink-3">Price on request.</p>
             )}
 
-            {canBuy && <AddToCart productId={product.id} variants={variantOptions} inStock={product.inStock} />}
-            {user && user.role !== 'MED' && (
-              <p className="rounded-[var(--radius-card)] bg-well p-4 text-[12.5px] leading-relaxed text-ink-2">
-                Ordering is available to verified medical accounts. Verify your licence in the Hans Biomed app to place orders.
-              </p>
+            {canBuy && (
+              <AddToCart
+                productId={product.id}
+                variants={variantOptions}
+                inStock={product.inStock}
+                basePrice={commerce?.price ?? null}
+                compareAt={saleOff ? (price?.compareAtPrice ?? null) : null}
+                currency={commerce?.currency}
+                canOrder={canOrder}
+              />
             )}
 
             <ul className="flex flex-col gap-2.5 border-t border-rule pt-4 text-[12.5px] text-ink-3">

@@ -4,6 +4,7 @@ import { IconSearch, Pagination } from '../products/shared'
 import { API_BASE_URL, authHeaders, usePagedSearch } from '../products/utils'
 import Avatar from '../../components/Avatar'
 import LedgerBand from '../../components/LedgerBand'
+import { AddCustomerDialog } from './CustomerAccount'
 import '../products/Products.css'
 
 interface CustomersProps {
@@ -35,6 +36,7 @@ function Customers({ token }: CustomersProps) {
   const [error, setError] = useState('')
   const { search, setSearch, debouncedSearch, page, setPage } = usePagedSearch()
   const [roles, setRoles] = useState<{ med: number; user: number } | null>(null)
+  const [adding, setAdding] = useState(false)
 
   // Customer mix for the band: one total per role.
   useEffect(() => {
@@ -120,16 +122,17 @@ function Customers({ token }: CustomersProps) {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          {/* Customers sign up in the app; the backend has no admin endpoint to create one yet. */}
-          <button
-            type="button"
-            className="dash-filter-btn dash-filter-btn-primary"
-            disabled
-            title="Coming soon: customers sign up in the Hans app for now"
-          >
+          <button type="button" className="dash-filter-btn dash-filter-btn-primary" onClick={() => setAdding(true)}>
             Add customer
           </button>
         </div>
+        {adding && (
+          <AddCustomerDialog
+            token={token}
+            onClose={() => setAdding(false)}
+            onCreated={(id) => navigate(`/customers/${id}`)}
+          />
+        )}
 
         {loading ? (
           <div className="products-empty">Loading customers&hellip;</div>

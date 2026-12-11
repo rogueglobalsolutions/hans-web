@@ -3,28 +3,23 @@ import Link from 'next/link'
 import type { StorefrontProduct } from '@hans/shared'
 import { formatMoney, productImage, type PriceBook } from '@/lib/catalog'
 import { IconLock, IconShield } from './icons'
-import { Morph } from './Morph'
+import { ProductLink } from './ProductLink'
 
 export function ProductCard({
   product,
   prices,
   priority = false,
-  morph = false,
 }: {
   product: StorefrontProduct
   /** null for a guest: prices show only after sign-in. */
   prices: PriceBook | null
   priority?: boolean
-  /** Name the photo so it morphs into the product page. Only where each product shows once. */
-  morph?: boolean
 }) {
   const src = productImage(product.imageUrl)
-  const href = `/products/${product.id}`
 
   return (
     <article className="reveal group relative flex w-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-card-border bg-plate shadow-[var(--shadow-card)] transition-shadow duration-300 hover:shadow-[var(--shadow-lift)]">
-      <Morph id={morph ? product.id : null}>
-      <div className="relative aspect-[5/4] overflow-hidden bg-well">
+      <div data-morph-photo className="relative aspect-[5/4] overflow-hidden bg-well">
         {src ? (
           <Image
             src={src}
@@ -46,14 +41,13 @@ export function ProductCard({
           {!product.inStock && <span className="chip bg-plate text-ink-3 shadow-[var(--shadow-card)]">Out of stock</span>}
         </div>
       </div>
-      </Morph>
 
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         <p className="text-[11px] font-semibold text-navy-700">{product.brand}</p>
         <h3 className="text-[13.5px] font-semibold leading-snug text-ink">
-          <Link href={href} className="after:absolute after:inset-0 focus-visible:outline-none">
+          <ProductLink id={product.id} className="after:absolute after:inset-0 focus-visible:outline-none">
             {product.name}
-          </Link>
+          </ProductLink>
         </h3>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-ink-3">
           {product.variantCount > 1 && <span>{product.variantCount} options</span>}

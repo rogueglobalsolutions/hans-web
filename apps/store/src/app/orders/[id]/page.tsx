@@ -4,12 +4,17 @@ import { Suspense } from 'react'
 import { backendFetch } from '@/lib/api'
 import { requireUser } from '@/lib/auth'
 import { formatMoney } from '@/lib/catalog'
+import { orderDate, statusTone } from '@/lib/orders'
 
 export const metadata: Metadata = { title: 'Order' }
 
 interface Order {
   orderNumber: string
   status: string
+  medStatus?: string
+  trackingUrl?: string | null
+  courierName?: string | null
+  createdAt?: string
   subtotal: number
   shippingFee: number
   creditApplied: number
@@ -23,7 +28,7 @@ interface Order {
 export default function OrderPage({ params, searchParams }: PageProps<'/orders/[id]'>) {
   return (
     <main className="shell max-w-3xl py-10">
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-[var(--radius-panel)] bg-plate" />}>
+      <Suspense fallback={<div className="h-64 skeleton rounded-[var(--radius-panel)]" />}>
         <OrderView params={params} searchParams={searchParams} />
       </Suspense>
     </main>
@@ -41,6 +46,7 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
     return <p className="text-ink-3">We could not find this order.</p>
   }
   const a = order.shippingAddress
+  const status = order.medStatus ?? order.status
   return (
     <>
       {placed && (
@@ -52,8 +58,20 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
           <p className="text-[15.5px] font-semibold">Thank you. Your order is placed.</p>
         </div>
       )}
-      <h1 className="text-[clamp(21px,2.5vw,28px)] font-semibold tracking-[-0.03em]">Order {order.orderNumber}</h1>
-      <p className="mt-1 text-[12.5px] capitalize text-ink-3">{order.status}</p>
+      <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1 text-[12px] text-ink-3">
+        <Link href="/account" className="hover:text-navy hover:underline">
+          My account
+        </Link>
+        <span aria-hidden="true">/</span>
+        <Link href="/orders" className="hover:text-navy hover:underline">
+          My orders
+        </Link>
+      </nav>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-[clamp(21px,2.5vw,28px)] font-semibold tracking-[-0.03em]">Order {order.orderNumber}</h1>
+        <span className={`chip ${statusTone(status)}`}>{status}</span>
+      </div>
+      {order.createdAt && <p className="mt-1 text-[12.5px] text-ink-3">Placed {orderDate(order.createdAt)}</p>}
       <ul className="mt-6 divide-y divide-rule rounded-[var(--radius-card)] border border-card-border bg-plate">
         {order.items.map((item) => (
           <li key={item.id} className="flex items-start justify-between gap-4 p-4 text-[13px]">
@@ -75,8 +93,22 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
       <p className="mt-6 text-[12.5px] text-ink-2">
         Shipping to {a.address1}{a.address2 ? `, ${a.address2}` : ''}, {a.city}, {a.state} {a.zipCode}, {a.country}
       </p>
-      {order.trackingNumber && <p className="mt-1 text-[12.5px] text-ink-2">Tracking: {order.trackingNumber}</p>}
-      <Link href="/shop" className="btn btn-primary mt-8 inline-flex">Continue shopping</Link>
+      {order.trackingNumber && (
+        <p className="mt-1 text-[12.5px] text-ink-2">
+          Tracking{order.courierName ? ` (${order.courierName})` : ''}:{' '}
+          {order.trackingUrl ? (
+            <a href={order.trackingUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy underline">
+              {order.trackingNumber}
+            </a>
+          ) : (
+            order.trackingNumber
+          )}
+        </p>
+      )}
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link href="/orders" className="btn border border-navy bg-plate text-navy hover:bg-navy-wash">All my orders</Link>
+        <Link href="/shop" className="btn btn-primary">Continue shopping</Link>
+      </div>
     </>
   )
 }

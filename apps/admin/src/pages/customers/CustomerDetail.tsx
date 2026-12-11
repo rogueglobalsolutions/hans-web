@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Avatar from '../../components/Avatar'
 import Pill, { type PillTone } from '../../components/Pill'
@@ -8,6 +9,7 @@ import { formatDate, type OrderStatus } from '../orders/utils'
 import { IconArrowLeft } from '../products/shared'
 import { ATTENDANCE, formatSchedule, type Enrollment, type Training } from '../trainings/utils'
 import { ACCOUNT_STATUS, formatDateTime, type VerificationDetail } from '../verifications/utils'
+import { CreditsCard, CustomerActions, type CustomerAccount } from './CustomerAccount'
 import '../products/Products.css'
 import '../orders/Orders.css'
 import './CustomerDetail.css'
@@ -75,15 +77,27 @@ function Field({ label, value }: { label: string; value: string | null | undefin
 function CustomerDetail({ token }: { token: string }) {
   const { customerId = '' } = useParams<{ customerId: string }>()
   const navigate = useNavigate()
-  const summary = useRemote(`customer:${token}:${customerId}`, () =>
+  // Bumped after an admin change so the summary and verification reload with it.
+  const [version, setVersion] = useState(0)
+  const summary = useRemote(`customer:${token}:${customerId}:${version}`, () =>
     getJson<CustomerSummary>(`/api/admin/commerce/customers/${customerId}`, token),
   )
   const trainings = useRemote(`customer-trainings:${token}:${customerId}`, () => loadTrainings(token, customerId))
   const data = summary.data
+  const isCustomer = data?.customer.role === 'medical_professional' || data?.customer.role === 'normal_user'
   const isMed = data?.customer.role === 'medical_professional'
-  const verification = useRemote(isMed ? `customer-verification:${token}:${customerId}` : null, () =>
+  const verification = useRemote(isMed ? `customer-verification:${token}:${customerId}:${version}` : null, () =>
     getJson<VerificationDetail>(`/api/admin/verifications/${customerId}`, token),
   )
+  const [accountOverride, setAccountOverride] = useState<CustomerAccount | null>(null)
+  const remoteAccount = useRemote(isCustomer ? `customer-account:${token}:${customerId}` : null, () =>
+    getJson<CustomerAccount>(`/api/admin/commerce/customers/${customerId}/account`, token),
+  )
+  const account = accountOverride?.id === customerId ? accountOverride : remoteAccount.data
+  const onAccountChange = (next: CustomerAccount) => {
+    setAccountOverride(next)
+    setVersion((v) => v + 1)
+  }
 
   const back = (
     <button type="button" className="product-detail-back" onClick={() => navigate(-1)}>
@@ -112,12 +126,15 @@ function CustomerDetail({ token }: { token: string }) {
   const trainingSpend = rows
     .filter((r) => r.enrollment.paymentStatus === 'COMPLETED')
     .reduce((sum, r) => sum + (r.enrollment.paidAmount ?? 0), 0)
-  const v = verification.data
-  const status = v
-    ? ACCOUNT_STATUS[v.accountStatus]
-    : c.accountStatus === 'suspended'
-      ? { label: 'Suspended', tone: 'stopped' as PillTone }
-      : { label: 'Active', tone: 'done' as PillTone }
+  // A hook with no key keeps its last data, so drop verification once they stop being MED.
+  const v = isMed ? verification.data : undefined
+  const accountStatus = account?.accountStatus ?? v?.accountStatus
+  const status =
+    accountStatus && (isMed || accountStatus !== 'ACTIVE')
+      ? ACCOUNT_STATUS[accountStatus]
+      : c.accountStatus === 'suspended'
+        ? { label: 'Suspended', tone: 'stopped' as PillTone }
+        : { label: 'Active', tone: 'done' as PillTone }
 
   const tiles = [
     { label: 'Orders', value: data.totalOrders.toLocaleString('en-US'), note: 'All orders, paid or not' },
@@ -144,6 +161,7 @@ function CustomerDetail({ token }: { token: string }) {
             {ROLE_LABEL[c.role]} · Signed up {formatDateTime(c.createdAt)}
           </p>
         </div>
+        {account && <CustomerActions key={account.id} token={token} account={account} onChange={onAccountChange} />}
       </div>
 
       <div className="customer-tiles">
@@ -254,10 +272,22 @@ function CustomerDetail({ token }: { token: string }) {
             <dl className="orders-kv">
               <Field label="Email" value={c.email} />
               <Field label="Phone" value={c.phone} />
-              {v && <Field label="Address" value={[v.address, v.city, v.stateProvince, v.zipCode].filter(Boolean).join(', ')} />}
-              {v && <Field label="Country" value={v.country} />}
+              {(account ?? v) && (
+                <Field
+                  label="Address"
+                  value={(account
+                    ? [account.address, account.city, account.stateProvince, account.zipCode]
+                    : [v?.address, v?.city, v?.stateProvince, v?.zipCode]
+                  )
+                    .filter(Boolean)
+                    .join(', ')}
+                />
+              )}
+              {(account ?? v) && <Field label="Country" value={account ? account.country : v?.country} />}
             </dl>
           </section>
+
+          {account && <CreditsCard token={token} account={account} onChange={onAccountChange} />}
 
           {isMed && (
             <section className="products-card orders-detail-card">

@@ -1,9 +1,9 @@
 import Image from 'next/image'
+import { campaign } from '@/lib/campaign'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { getCurrentUser } from '@/lib/auth'
 import { getStorefront } from '@/lib/catalog'
-import { IconArrowRight } from './icons'
 
 export function SiteFooter() {
   return (
@@ -22,7 +22,7 @@ export function SiteFooter() {
           <FooterColumn title="Company" links={[['About us', '/about'], ['Contact', '/contact']]} />
           <FooterColumn
             title="Customer support"
-            links={[['Shipping information', '/shipping'], ['Returns and refunds', '/returns'], ['My account', '/account']]}
+            links={[['Shipping information', '/shipping'], ['Returns and refunds', '/returns'], ['My orders', '/orders'], ['My account', '/account']]}
           />
           <Suspense fallback={<div />}>
             <BrandLinks />
@@ -84,7 +84,9 @@ async function SignInBand() {
   if (user) return null
   return (
     <div className="shell mb-14">
-      <div className="flex flex-col items-start justify-between gap-6 rounded-[var(--radius-panel)] bg-navy px-8 py-10 text-on-navy sm:flex-row sm:items-center sm:px-12">
+      <div className="relative isolate flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[var(--radius-panel)] bg-navy px-8 py-10 text-on-navy sm:flex-row sm:items-center sm:px-12">
+        <Image src={campaign.kit} alt="" fill placeholder="blur" sizes="(min-width: 1200px) 1136px, 100vw" className="-z-20 scale-110 object-cover object-[50%_75%] blur-[6px]" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-navy from-25% to-navy/75" />
         <div>
           <h2 className="text-[clamp(18px,2vw,23px)] font-semibold leading-tight tracking-[-0.03em]">
             Ordering for your practice?
@@ -95,7 +97,6 @@ async function SignInBand() {
         </div>
         <Link href="/login" className="btn btn-light">
           Sign in
-          <IconArrowRight width={18} height={18} />
         </Link>
       </div>
     </div>

@@ -38,9 +38,26 @@ export const VISIBILITY_STATUS_LABEL: Record<VisibilityStatus, string> = {
 export interface AdminCollection {
   id: string
   title: string
+  slug: string
+  description: string | null
+  /** Automatic collections follow a vendor rule; manual ones hold hand-picked products. */
+  type: 'automatic' | 'manual'
+  ruleVendor: string | null
   productCount: number
   condition: string
   imageUrl: string | null
+}
+
+export interface CollectionProductRow {
+  id: string
+  name: string
+  vendor: string | null
+  status: string
+  imageUrl: string | null
+}
+
+export interface AdminCollectionDetail extends Omit<AdminCollection, 'imageUrl'> {
+  products: CollectionProductRow[]
 }
 
 export interface AdminInventoryRow {

@@ -1,6 +1,9 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
+import { campaign } from '@/lib/campaign'
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { FilterChips } from '@/components/FilterChips'
 import { ProductCard } from '@/components/ProductCard'
 import { getPriceBook, getStorefront } from '@/lib/catalog'
 
@@ -42,13 +45,22 @@ async function Catalog({ searchParams }: { searchParams: PageProps<'/shop'>['sea
   )
 
   const title = sale ? 'On sale' : brand ? (storefront.brands.find((b) => b.name.toLowerCase() === brand.toLowerCase())?.name ?? brand) : 'All products'
-  const chipBase = 'whitespace-nowrap rounded-full px-4 py-2 text-[12px] font-semibold transition-colors'
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-[clamp(23px,2.5vw,31px)] font-semibold tracking-[-0.035em]">{title}</h1>
-        <p className="text-[13px] text-ink-3" aria-live="polite">
+      <div className="relative isolate flex min-h-[200px] flex-col justify-end gap-2 overflow-hidden rounded-[var(--radius-panel)] bg-[#a99fd2] p-7 sm:p-9">
+        <Image
+          src={campaign.mintFix}
+          placeholder="blur"
+          alt=""
+          fill
+          priority
+          sizes="(min-width: 1200px) 1136px, 100vw"
+          className="-z-10 object-cover object-[50%_42%]"
+        />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#a99fd2] via-[#a99fd2]/70 to-transparent" />
+        <h1 className="text-[clamp(23px,2.5vw,31px)] font-semibold tracking-[-0.035em] text-[#1d1846]">{title}</h1>
+        <p className="text-[13px] text-[#2f2866]" aria-live="polite">
           {items.length} {items.length === 1 ? 'product' : 'products'}
           {q && (
             <>
@@ -62,35 +74,25 @@ async function Catalog({ searchParams }: { searchParams: PageProps<'/shop'>['sea
         </p>
       </div>
 
-      <nav aria-label="Filter by brand" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        <Link
-          href={q ? `/shop?q=${encodeURIComponent(q)}` : '/shop'}
-          aria-current={!brand && !sale ? 'page' : undefined}
-          className={`${chipBase} ${!brand && !sale ? 'bg-navy text-on-navy' : 'bg-plate text-ink-2 shadow-[var(--shadow-card)] hover:bg-navy-wash hover:text-navy'}`}
-        >
-          All
-        </Link>
-        {storefront.brands.map((b) => {
-          const active = b.name.toLowerCase() === brand.toLowerCase()
-          const href = `/shop?brand=${encodeURIComponent(b.name)}${q ? `&q=${encodeURIComponent(q)}` : ''}`
-          return (
-            <Link
-              key={b.name}
-              href={href}
-              aria-current={active ? 'page' : undefined}
-              className={`${chipBase} ${active ? 'bg-navy text-on-navy' : 'bg-plate text-ink-2 shadow-[var(--shadow-card)] hover:bg-navy-wash hover:text-navy'}`}
-            >
-              {b.name} <span className={active ? 'text-on-navy-2' : 'text-ink-4'}>{b.productCount}</span>
-            </Link>
-          )
-        })}
-      </nav>
+      <FilterChips
+        key={`${brand}|${sale}|${q}`}
+        label="Filter by brand"
+        chips={[
+          { href: q ? `/shop?q=${encodeURIComponent(q)}` : '/shop', label: 'All', active: !brand && !sale },
+          ...storefront.brands.map((b) => ({
+            href: `/shop?brand=${encodeURIComponent(b.name)}${q ? `&q=${encodeURIComponent(q)}` : ''}`,
+            label: b.name,
+            count: b.productCount,
+            active: b.name.toLowerCase() === brand.toLowerCase(),
+          })),
+        ]}
+      />
 
       {items.length ? (
-        <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
+        <ul className="filter-results grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
           {items.map((product, i) => (
             <li key={product.id} className="flex">
-              <ProductCard morph product={product} prices={prices} priority={i < 4} />
+              <ProductCard product={product} prices={prices} priority={i < 4} />
             </li>
           ))}
         </ul>
@@ -110,10 +112,10 @@ async function Catalog({ searchParams }: { searchParams: PageProps<'/shop'>['sea
 function ShopSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading products" className="flex flex-col gap-8">
-      <div className="h-10 w-64 animate-pulse rounded-lg bg-plate" />
+      <div className="h-10 w-64 skeleton rounded-lg" />
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="aspect-[3/4] animate-pulse rounded-[var(--radius-card)] bg-plate" />
+          <div key={i} className="aspect-[3/4] skeleton rounded-[var(--radius-card)]" />
         ))}
       </div>
     </div>

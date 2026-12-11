@@ -38,6 +38,10 @@ const nextConfig: NextConfig = {
     formats: ["image/avif", "image/webp"],
   },
   partialPrefetching: true,
+  experimental: {
+    // Professional verification uploads two ID photos of up to 5 MB each.
+    serverActions: { bodySizeLimit: "12mb" },
+  },
   // Shared types ship as TypeScript source from packages/shared.
   transpilePackages: ["@hans/shared"],
   poweredByHeader: false,

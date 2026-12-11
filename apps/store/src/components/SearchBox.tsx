@@ -88,7 +88,7 @@ export function SearchBox() {
       ref={box}
       action="/shop"
       role="search"
-      className="relative ml-auto max-w-xl flex-1 sm:ml-0"
+      className="relative min-w-0 flex-1"
       onSubmit={() => setOpen(false)}
     >
       <label htmlFor="site-search" className="sr-only">
@@ -112,10 +112,12 @@ export function SearchBox() {
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         placeholder="Search products"
-        className="h-11 w-full rounded-full border border-rule-strong bg-plate-2 pl-11 pr-24 text-[14px] text-ink outline-none transition-[box-shadow,border-color] placeholder:text-ink-4 focus:border-navy focus:bg-plate focus:shadow-[0_0_0_3px_var(--color-navy-tint)]"
+        enterKeyHint="search"
+        className="h-11 w-full rounded-full border border-rule-strong bg-plate-2 pl-11 pr-4 text-[14px] sm:pr-24 text-ink outline-none transition-[box-shadow,border-color] placeholder:text-ink-4 focus:border-navy focus:bg-plate focus:shadow-[0_0_0_3px_var(--color-navy-tint)]"
       />
       <IconSearch className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-3" width={18} height={18} />
-      <button type="submit" className="btn btn-primary btn-sm absolute right-1 top-1 h-9">
+      {/* On phones the keyboard's Search key submits, so the field keeps its width. */}
+      <button type="submit" className="btn btn-primary btn-sm absolute right-1 top-1 hidden h-9 sm:inline-flex">
         Search
       </button>
 
@@ -123,9 +125,25 @@ export function SearchBox() {
         <div className="suggest-panel absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-[var(--radius-card)] border border-card-border bg-plate shadow-[var(--shadow-lift)]">
           {items.length > 0 ? (
             <>
-              <ul id={listId} role="listbox" aria-label="Suggestions" className="max-h-[460px] overflow-y-auto p-2">
+              {/* Re-keyed per result set, so new results fade in as the query changes; the
+                  previous results dim while the next search runs. */}
+              <ul
+                key={items.map((p) => p.id).join(',')}
+                id={listId}
+                role="listbox"
+                aria-label="Suggestions"
+                aria-busy={loading}
+                className={`max-h-[460px] overflow-y-auto p-2 transition-opacity duration-200 ${loading ? 'opacity-55' : ''}`}
+              >
                 {items.map((p, i) => (
-                  <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
+                  <li
+                    key={p.id}
+                    id={`${listId}-${i}`}
+                    role="option"
+                    aria-selected={i === active}
+                    className="suggest-item"
+                    style={{ '--i': Math.min(i, 5) } as React.CSSProperties}
+                  >
                     <button
                       type="button"
                       onMouseEnter={() => setActive(i)}

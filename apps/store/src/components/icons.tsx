@@ -39,7 +39,22 @@ export const IconArrowRight = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 )
 
-export const IconLock = (p: SVGProps<SVGSVGElement>) => (
+export const IconMail = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5.5" width="17" height="13" rx="2.2" />
+    <path d="m4.5 7 7.5 5.5L19.5 7" />
+  </Icon>
+)
+
+export const IconWallet = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M18.5 8.5V6.7A1.7 1.7 0 0 0 16.8 5H6a2.5 2.5 0 0 0 0 5" />
+    <path d="M3.5 7.5v9A2.5 2.5 0 0 0 6 19h13a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 19 10H6" />
+    <circle cx="16.5" cy="14.5" r="1" />
+  </Icon>
+)
+
+export const IconLock =(p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <rect x="5" y="10.5" width="14" height="9.5" rx="2.2" />
     <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />

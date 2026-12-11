@@ -9,7 +9,17 @@ const geistSans = Geist({
   subsets: ['latin'],
 })
 
+// Public address of the store, for canonical links and share previews. Set STORE_URL in production.
+function storeUrl(): URL {
+  try {
+    return new URL(process.env.STORE_URL ?? 'http://localhost:3000')
+  } catch {
+    return new URL('http://localhost:3000')
+  }
+}
+
 export const metadata: Metadata = {
+  metadataBase: storeUrl(),
   title: { default: 'Hans Biomed Store', template: '%s · Hans Biomed Store' },
   description: 'Shop Hans Biomed products online: MINT threads and cannulas, klardie skincare, and more.',
 }
@@ -24,11 +34,18 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         >
           Skip to content
         </a>
-        <SiteHeader />
+        {/* Sign-in, sign-up and password reset are full-screen pages with their own frame: their
+            <main class="auth-page"> hides .site-chrome through CSS (globals.css), so the layout
+            needs no runtime pathname and the header is part of the prerendered shell. */}
+        <div className="site-chrome contents">
+          <SiteHeader />
+        </div>
         <div id="main" className="flex flex-1 flex-col">
           {children}
         </div>
-        <SiteFooter />
+        <div className="site-chrome contents">
+          <SiteFooter />
+        </div>
       </body>
     </html>
   )

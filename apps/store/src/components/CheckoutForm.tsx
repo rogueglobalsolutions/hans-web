@@ -1,7 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState, useTransition } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { saveAddress } from '@/app/actions/addresses'
+import { AddressFieldset, AddressLines } from '@/components/AddressFieldset'
+import { emptyAddress, isComplete, MAX_SAVED_ADDRESSES, toFields, type AddressFields, type SavedAddress } from '@/lib/addresses'
+import type { CheckoutMode } from '@/lib/cart'
 import { loadStripe } from '@stripe/stripe-js'
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js'
 import {
@@ -17,27 +23,86 @@ import {
 export interface Profile {
   customerName: string
   creditBalance: number
-  address: { address1: string; address2: string; city: string; state: string; zipCode: string; country: string }
+  /** The sign-up address: the default delivery address. */
+  address: AddressFields
+  /** Extra addresses the customer saved. */
+  saved: SavedAddress[]
 }
 
 const money = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
-const field =
-  'h-11 w-full rounded-[10px] border border-rule-strong bg-plate px-3.5 text-[14px] text-ink outline-none placeholder:text-ink-4 focus:border-navy focus:shadow-[0_0_0_3px_var(--color-navy-tint)]'
 
-export function CheckoutForm({ profile, publishableKey }: { profile: Profile; publishableKey: string }) {
+/** Which address the order ships to: the sign-up one, a saved one (its id), or one typed here. */
+type ShipChoice = 'registered' | 'new' | string
+
+/** One line of what is being bought, shown in the summary so the customer sees what they pay for. */
+export interface CheckoutItem {
+  key: string
+  name: string
+  variant: string | null
+  quantity: number
+  image: string | null
+  lineTotal: number | null
+}
+
+export function CheckoutForm({
+  profile,
+  publishableKey,
+  items,
+  mode,
+}: {
+  profile: Profile
+  publishableKey: string
+  items: CheckoutItem[]
+  mode: CheckoutMode
+}) {
   const [stripePromise] = useState(() => loadStripe(publishableKey))
   return (
     <Elements stripe={stripePromise}>
-      <Form profile={profile} />
+      <Form profile={profile} items={items} mode={mode} />
     </Elements>
   )
 }
 
-function Form({ profile }: { profile: Profile }) {
+/** One delivery address to pick, as a radio card. */
+function ShipOption({
+  checked,
+  onSelect,
+  title,
+  tag,
+  children,
+}: {
+  checked: boolean
+  onSelect: () => void
+  title: string
+  tag?: string
+  children?: React.ReactNode
+}) {
+  return (
+    <label className={`flex cursor-pointer items-start gap-3 rounded-[10px] border p-3.5 text-[13px] ${checked ? 'border-navy bg-navy-wash' : 'border-rule hover:border-rule-strong'}`}>
+      <input type="radio" name="ship-to" checked={checked} onChange={onSelect} className="mt-0.5 accent-[var(--color-navy)]" />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+          {title}
+          {tag && <span className="chip h-5 bg-navy px-2 text-[10.5px] text-white">{tag}</span>}
+        </span>
+        {children && <span className="mt-0.5 block">{children}</span>}
+      </span>
+    </label>
+  )
+}
+
+function Form({ profile, items, mode }: { profile: Profile; items: CheckoutItem[]; mode: CheckoutMode }) {
   const stripe = useStripe()
   const elements = useElements()
   const router = useRouter()
-  const [addr, setAddr] = useState(profile.address)
+  const [choice, setChoice] = useState<ShipChoice>(() =>
+    isComplete(profile.address) ? 'registered' : (profile.saved[0]?.id ?? 'new'),
+  )
+  const [newAddr, setNewAddr] = useState<AddressFields>(emptyAddress)
+  const [saveNew, setSaveNew] = useState(profile.saved.length < MAX_SAVED_ADDRESSES)
+  const savedChoice = profile.saved.find((a) => a.id === choice)
+  const addr: AddressFields =
+    choice === 'registered' ? profile.address : savedChoice ? toFields(savedChoice) : newAddr
   const [method, setMethod] = useState<ShippingMethod>('GROUND')
   const [useCredits, setUseCredits] = useState(profile.creditBalance > 0)
   const [latestQuote, setQuote] = useState<Quote | null>(null)
@@ -56,8 +121,9 @@ function Form({ profile }: { profile: Profile }) {
     country: addr.country,
     shippingMethod: method,
     applyCredits: useCredits,
+    mode,
   }
-  const complete = !!(addr.address1.trim() && addr.city.trim() && addr.state.trim() && addr.zipCode.trim() && addr.country.trim())
+  const complete = isComplete(addr)
   const key = JSON.stringify(input)
 
   useEffect(() => {
@@ -79,7 +145,6 @@ function Form({ profile }: { profile: Profile }) {
     return () => clearTimeout(timer)
   }, [key, complete])
 
-  const set = (name: keyof typeof addr) => (e: React.ChangeEvent<HTMLInputElement>) => setAddr((a) => ({ ...a, [name]: e.target.value }))
   const quote = complete ? latestQuote : null
   const cardlessTotal = quote != null && quote.amountDueUsd <= 0
 
@@ -104,11 +169,13 @@ function Form({ profile }: { profile: Profile }) {
         setPayError(result.error?.message ?? 'The payment was not completed. You have not been charged.')
         return
       }
-      const done = await finalizeOrder(created.data.paymentIntentId)
+      const done = await finalizeOrder(created.data.paymentIntentId, mode)
       if (!done.ok) {
         setPayError(done.error)
         return
       }
+      // The order is placed; keeping the new address for next time is a bonus, so a failure is ignored.
+      if (choice === 'new' && saveNew) await saveAddress(newAddr).catch(() => null)
       router.push(`/orders/${done.data.orderId || created.data.orderId}?placed=1`)
     } catch (err) {
       setPayError(err instanceof Error ? err.message : 'Something went wrong. You have not been charged.')
@@ -121,35 +188,39 @@ function Form({ profile }: { profile: Profile }) {
     <form onSubmit={pay} className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex flex-col gap-8">
         <section aria-labelledby="ship-to" className="rounded-[var(--radius-card)] border border-card-border bg-plate p-5 sm:p-6">
-          <h2 id="ship-to" className="text-[15.5px] font-semibold">
-            Shipping address
-          </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="sm:col-span-2">
-              <span className="mb-1 block text-[11.5px] font-medium text-ink-2">Address</span>
-              <input required className={field} autoComplete="address-line1" value={addr.address1} onChange={set('address1')} />
-            </label>
-            <label className="sm:col-span-2">
-              <span className="mb-1 block text-[11.5px] font-medium text-ink-2">Suite, unit (optional)</span>
-              <input className={field} autoComplete="address-line2" value={addr.address2} onChange={set('address2')} />
-            </label>
-            <label>
-              <span className="mb-1 block text-[11.5px] font-medium text-ink-2">City</span>
-              <input required className={field} autoComplete="address-level2" value={addr.city} onChange={set('city')} />
-            </label>
-            <label>
-              <span className="mb-1 block text-[11.5px] font-medium text-ink-2">State</span>
-              <input required className={field} autoComplete="address-level1" value={addr.state} onChange={set('state')} />
-            </label>
-            <label>
-              <span className="mb-1 block text-[11.5px] font-medium text-ink-2">ZIP code</span>
-              <input required className={field} autoComplete="postal-code" value={addr.zipCode} onChange={set('zipCode')} />
-            </label>
-            <label>
-              <span className="mb-1 block text-[11.5px] font-medium text-ink-2">Country</span>
-              <input required className={field} autoComplete="country" value={addr.country} onChange={set('country')} />
-            </label>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="ship-to" className="text-[15.5px] font-semibold">
+              Ship to
+            </h2>
+            <Link href="/account#addresses" className="text-[12px] font-medium text-navy hover:underline">
+              Manage addresses
+            </Link>
           </div>
+          <fieldset className="mt-4 flex flex-col gap-2">
+            <legend className="sr-only">Delivery address</legend>
+            {isComplete(profile.address) && (
+              <ShipOption checked={choice === 'registered'} onSelect={() => setChoice('registered')} title="Registered address" tag="Default">
+                <AddressLines a={profile.address} />
+              </ShipOption>
+            )}
+            {profile.saved.map((a) => (
+              <ShipOption key={a.id} checked={choice === a.id} onSelect={() => setChoice(a.id)} title={a.label || a.address1}>
+                <AddressLines a={a} />
+              </ShipOption>
+            ))}
+            <ShipOption checked={choice === 'new'} onSelect={() => setChoice('new')} title="Ship somewhere else" />
+          </fieldset>
+          {choice === 'new' && (
+            <div className="rise mt-4 flex flex-col gap-3">
+              <AddressFieldset idPrefix="ship" value={newAddr} onChange={setNewAddr} />
+              {profile.saved.length < MAX_SAVED_ADDRESSES && (
+                <label className="flex cursor-pointer items-center gap-3 text-[13px]">
+                  <input type="checkbox" checked={saveNew} onChange={(e) => setSaveNew(e.target.checked)} className="size-4 accent-[var(--color-navy)]" />
+                  Save this address to my account
+                </label>
+              )}
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="ship-method" className="rounded-[var(--radius-card)] border border-card-border bg-plate p-5 sm:p-6">
@@ -183,7 +254,7 @@ function Form({ profile }: { profile: Profile }) {
           </h2>
           {cardlessTotal ? (
             <p className="mt-4 rounded-[10px] bg-well p-3 text-[12px] text-ink-2">
-              Your credits cover this whole order. Paying with credits only is not available on the web yet; remove the credits or use the app.
+              Your credits cover this whole order, so there is nothing to charge to a card. Untick “Use my credits” to pay by card, or contact us to place this order.
             </p>
           ) : (
             <div className="mt-4 rounded-[10px] border border-rule-strong bg-plate px-3.5 py-3.5 focus-within:border-navy">
@@ -195,7 +266,25 @@ function Form({ profile }: { profile: Profile }) {
       </div>
 
       <aside className="h-fit rounded-[var(--radius-card)] border border-card-border bg-plate p-5 shadow-[var(--shadow-card)] lg:sticky lg:top-40">
-        <h2 className="text-[14.5px] font-semibold">Order total</h2>
+        <h2 className="text-[14.5px] font-semibold">{mode === 'buy' ? 'Buying now' : 'Your order'}</h2>
+        <ul className="mt-3 flex flex-col gap-3 border-b border-rule pb-4">
+          {items.map((item) => (
+            <li key={item.key} className="flex items-center gap-3">
+              <span className="relative size-12 shrink-0 overflow-hidden rounded-[8px] bg-well">
+                {item.image && <Image src={item.image} alt="" fill sizes="48px" className="object-cover" />}
+                <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-bl-[8px] bg-navy px-1 text-[10.5px] font-bold text-white">
+                  {item.quantity}
+                </span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12.5px] font-semibold text-ink">{item.name}</span>
+                {item.variant && <span className="block truncate text-[11.5px] text-ink-3">{item.variant}</span>}
+              </span>
+              {item.lineTotal != null && <span className="shrink-0 text-[12.5px] font-semibold tabular-nums">{money(item.lineTotal)}</span>}
+            </li>
+          ))}
+        </ul>
+        {mode === 'buy' && <p className="mt-3 text-[11.5px] text-ink-3">Only this item is in this order. Your cart stays as it is.</p>}
         {quote ? (
           <dl className="mt-4 space-y-2 text-[13px]" aria-busy={quoting}>
             <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd key={quote.subtotalUsd} className="tick tabular-nums">{money(quote.subtotalUsd)}</dd></div>

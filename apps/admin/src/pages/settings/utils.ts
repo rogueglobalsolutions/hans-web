@@ -16,11 +16,16 @@ export function isEmail(value: string) {
 export const MIN_PASSWORD = 8
 
 /** Sends JSON and returns `data`, or throws the backend's message (or its first validation error). */
-export async function sendJson<T>(method: 'POST' | 'PATCH', path: string, token: string, body: unknown): Promise<T> {
+export async function sendJson<T>(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  token: string,
+  body?: unknown,
+): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method,
-    headers: authHeaders(token, true),
-    body: JSON.stringify(body),
+    headers: authHeaders(token, body !== undefined),
+    body: body === undefined ? undefined : JSON.stringify(body),
   })
   const json = await res.json().catch(() => ({}))
   if (!res.ok || !json.success) {

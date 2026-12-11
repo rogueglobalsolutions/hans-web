@@ -1,18 +1,47 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { AuthCardRow, AuthShell } from '@/components/AuthShell'
+import { IconTag, IconTruck, IconWallet } from '@/components/icons'
+import { campaign } from '@/lib/campaign'
 import { LoginForm } from './login-form'
 
 export const metadata: Metadata = { title: 'Sign in' }
 
+const PERKS = [
+  { icon: <IconTag />, label: 'Practice pricing', detail: 'Your prices on every product' },
+  { icon: <IconTruck />, label: 'Order tracking', detail: 'Status and tracking for each order' },
+  { icon: <IconWallet />, label: 'Account credits', detail: 'Applied for you at checkout' },
+]
+
 export default function LoginPage() {
   return (
-    <main className="shell flex flex-1 items-start justify-center py-16">
-      <div className="w-full max-w-[420px] rounded-[var(--radius-panel)] border border-card-border bg-plate p-8 shadow-[var(--shadow-card)] sm:p-10">
-        <h1 className="text-[22px] font-semibold tracking-[-0.03em]">Sign in</h1>
-        <p className="mt-2 text-[13px] text-ink-3">Use your Hans Biomed account to see prices and order.</p>
-        <div className="mt-7">
-          <LoginForm />
-        </div>
+    <AuthShell
+      photo={campaign.fixPair}
+      tone="#add1e2"
+      eyebrow="For medical professionals"
+      title="Everything your practice orders, in one account."
+      card={PERKS.map((perk, i) => (
+        <AuthCardRow key={perk.label} index={i} {...perk} />
+      ))}
+    >
+      <h1
+        style={{ ['--d' as string]: '80ms' }}
+        className="auth-title text-[clamp(34px,3.2vw,44px)] font-semibold leading-[1.05] tracking-[-0.04em] text-ink"
+      >
+        Sign in
+      </h1>
+      <p style={{ ['--d' as string]: '180ms' }} className="rise mt-3 text-[14px] text-ink-3">
+        Don’t have an account?{' '}
+        <Link
+          href="/register"
+          className="font-semibold text-navy transition-colors hover:text-navy-700"
+        >
+          Create one now
+        </Link>
+      </p>
+      <div className="mt-9">
+        <LoginForm />
       </div>
-    </main>
+    </AuthShell>
   )
 }

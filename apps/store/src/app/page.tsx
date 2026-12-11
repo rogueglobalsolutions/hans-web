@@ -5,6 +5,7 @@ import type { Storefront, StorefrontBrand, StorefrontProduct } from '@hans/share
 import { IconArrowRight, IconTag } from '@/components/icons'
 import { SampleReviews } from '@/components/SampleReviews'
 import { ProductCard } from '@/components/ProductCard'
+import { campaign } from '@/lib/campaign'
 import { byIds, getPriceBook, getStorefront, productImage, type PriceBook } from '@/lib/catalog'
 
 export default function HomePage() {
@@ -115,14 +116,6 @@ function Hero({
   brands: StorefrontBrand[]
   signedIn: boolean
 }) {
-  // One photographed product from each of the biggest brands, not the one their promo card shows.
-  const stage = brands
-    .map((brand) => {
-      const shot = products.filter((p) => p.brand === brand.name && p.imageUrl)
-      return shot.find((p) => p.imageUrl !== brand.imageUrl) ?? shot[0]
-    })
-    .filter((p): p is StorefrontProduct => !!p)
-    .slice(0, 3)
   const promos = brands.slice(0, 2)
 
   return (
@@ -139,7 +132,6 @@ function Hero({
           <div className="rise flex flex-wrap gap-3" style={{ ["--d" as string]: "260ms" }}>
             <Link href="/shop" className="btn btn-light">
               Shop all products
-              <IconArrowRight width={18} height={18} />
             </Link>
             {!signedIn && (
               <Link href="/login" className="btn btn-ghost-light">
@@ -150,29 +142,20 @@ function Hero({
         </div>
 
         <div className="relative hidden min-h-[300px] md:block" aria-hidden="true">
-          {stage.map((product, i) => {
-            const src = productImage(product.imageUrl)
-            if (!src) return null
-            const place = [
-              'left-[2%] top-[20%] w-[52%] rotate-[-4deg]',
-              'right-[5%] top-[7%] w-[40%] rotate-[4deg]',
-              'right-[9%] bottom-[7%] w-[42%] rotate-[-2deg]',
-            ][i]
-            return (
+          {HERO_PHOTOS.map((photo, i) => (
+            <div
+              key={photo.src.src}
+              className={`drift absolute ${photo.place}`}
+              style={{ zIndex: i === 0 ? 2 : 1, ["--drift" as string]: `${-18 - i * 14}px` }}
+            >
               <div
-                key={product.id}
-                className={`drift absolute aspect-square ${place}`}
-                style={{ zIndex: i === 0 ? 2 : 1, ["--drift" as string]: `${-18 - i * 14}px` }}
+                className="settle relative size-full overflow-hidden rounded-[18px] bg-plate shadow-[0_18px_40px_rgb(5_14_32/0.35)]"
+                style={{ animationDelay: `${120 + i * 140}ms` }}
               >
-                <div
-                  className="settle relative size-full overflow-hidden rounded-[18px] bg-plate shadow-[0_18px_40px_rgb(5_14_32/0.35)]"
-                  style={{ animationDelay: `${120 + i * 140}ms` }}
-                >
-                  <Image src={src} alt="" fill priority sizes="(min-width: 1024px) 22vw, 40vw" className="object-cover" />
-                </div>
+                <Image src={photo.src} alt="" fill priority placeholder="blur" sizes="(min-width: 1024px) 24vw, 40vw" className={`object-cover ${photo.focus}`} />
               </div>
-            )
-          })}
+            </div>
+          ))}
         </div>
       </div>
 
@@ -184,6 +167,13 @@ function Hero({
     </section>
   )
 }
+
+/** The hero's three stacked photos (public/campaign), each cropped to where its products sit. */
+const HERO_PHOTOS = [
+  { src: campaign.kit, place: 'left-[1%] top-[24%] aspect-[4/3] w-[60%] rotate-[-4deg]', focus: 'object-[55%_70%]' },
+  { src: campaign.mintLine, place: 'right-[4%] top-[6%] aspect-square w-[42%] rotate-[4deg]', focus: 'object-[50%_55%]' },
+  { src: campaign.mintFix, place: 'right-[8%] bottom-[6%] aspect-[4/3] w-[48%] rotate-[-2deg]', focus: 'object-[52%_52%]' },
+]
 
 function PromoCard({ brand, tone }: { brand: StorefrontBrand; tone: 'navy' | 'well' }) {
   const src = productImage(brand.imageUrl)
@@ -292,7 +282,6 @@ function Spotlights({ products, brands }: { products: StorefrontProduct[]; brand
               </div>
               <span className={`btn btn-sm w-fit ${dark ? 'btn-light' : 'btn-primary'}`}>
                 View product
-                <IconArrowRight width={16} height={16} />
               </span>
             </div>
             {src && (
@@ -331,15 +320,15 @@ function HomeSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading the store" className="flex flex-col gap-16">
       <div className="grid gap-4 lg:grid-cols-[1.85fr_1fr]">
-        <div className="min-h-[380px] animate-pulse rounded-[var(--radius-panel)] bg-navy/90" />
+        <div className="min-h-[380px] skeleton skeleton-dark rounded-[var(--radius-panel)]" />
         <div className="grid gap-4">
-          <div className="min-h-[160px] animate-pulse rounded-[var(--radius-panel)] bg-plate" />
-          <div className="min-h-[160px] animate-pulse rounded-[var(--radius-panel)] bg-plate" />
+          <div className="min-h-[160px] skeleton rounded-[var(--radius-panel)]" />
+          <div className="min-h-[160px] skeleton rounded-[var(--radius-panel)]" />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="aspect-[3/4] animate-pulse rounded-[var(--radius-card)] bg-plate" />
+          <div key={i} className="aspect-[3/4] skeleton rounded-[var(--radius-card)]" />
         ))}
       </div>
     </div>

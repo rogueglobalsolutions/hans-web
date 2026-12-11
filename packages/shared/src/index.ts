@@ -17,6 +17,9 @@ export interface AuthUser {
   email: string
   role: Role
   accountStatus?: AccountStatus
+  phoneNumber?: string | null
+  /** A medical professional has sent their license and ID for review. */
+  hasSubmittedVerification?: boolean
 }
 
 export interface LoginData {

@@ -1,27 +1,69 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { addToCart } from '@/app/actions/cart'
-import { IconCart } from './icons'
+import { addToCart, buyNow } from '@/app/actions/cart'
+import { IconShield } from './icons'
 
 export interface VariantOption {
   id: string
   label: string
   price: string | null
+  /** Unit price as a number, for the line total. */
+  amount: number | null
   inStock: boolean
 }
 
-export function AddToCart({ productId, variants, inStock }: { productId: string; variants: VariantOption[]; inStock: boolean }) {
+export function AddToCart({
+  productId,
+  variants,
+  inStock,
+  basePrice,
+  compareAt = null,
+  currency = 'USD',
+  canOrder = true,
+}: {
+  productId: string
+  variants: VariantOption[]
+  inStock: boolean
+  /** Unit price when the product has no variants. */
+  basePrice: number | null
+  /** The pre-sale unit price, struck through when the chosen price is below it. */
+  compareAt?: number | null
+  currency?: string
+  /** False for a general account: the buttons explain that only licensed professionals can buy. */
+  canOrder?: boolean
+}) {
+  const [notice, setNotice] = useState(false)
   const firstAvailable = variants.find((v) => v.inStock) ?? variants[0]
   const [variantId, setVariantId] = useState(firstAvailable?.id ?? '')
   const [quantity, setQuantity] = useState(1)
   const [pending, startTransition] = useTransition()
   const [added, setAdded] = useState(false)
+  const [buying, setBuying] = useState(false)
   const selected = variants.find((v) => v.id === variantId)
   const available = variants.length ? !!selected?.inStock : inStock
+  const unit = variants.length ? (selected?.amount ?? null) : basePrice
+  // Same style as the option chips: whole amounts without cents ($140), cents only when there are some.
+  const money = (value: number) =>
+    new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(value)
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (!canOrder) {
+      e.preventDefault()
+      setNotice(true)
+      return
+    }
+    // "Buy now" submits normally: its own formAction saves the line and opens checkout.
+    if ((e.nativeEvent as SubmitEvent).submitter?.hasAttribute('data-buy-now')) {
+      setBuying(true)
+      return
+    }
     e.preventDefault()
     if (pending) return
     const data = new FormData(e.currentTarget)
@@ -39,6 +81,25 @@ export function AddToCart({ productId, variants, inStock }: { productId: string;
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="variantId" value={variantId} />
       <input type="hidden" name="quantity" value={quantity} />
+
+      {/* The price follows the chosen option and quantity; re-keyed so each change ticks in. */}
+      {unit != null ? (
+        <div aria-live="polite">
+          <p className="flex flex-wrap items-baseline gap-x-3">
+            <span key={`${variantId}:${quantity}`} className="tick text-[30px] font-semibold tabular-nums leading-none tracking-[-0.035em]">
+              {money(unit * quantity)}
+            </span>
+            {compareAt != null && compareAt > unit && (
+              <s className="text-[14px] tabular-nums text-ink-4">{money(compareAt * quantity)}</s>
+            )}
+          </p>
+          <p className="mt-1.5 min-h-4 text-[12px] text-ink-3">
+            {quantity > 1 ? `${money(unit)} each × ${quantity}` : selected ? selected.label : ''}
+          </p>
+        </div>
+      ) : (
+        <p className="text-[13.5px] text-ink-3">Price on request.</p>
+      )}
 
       {variants.length > 1 && (
         <fieldset>
@@ -75,11 +136,32 @@ export function AddToCart({ productId, variants, inStock }: { productId: string;
             +
           </button>
         </div>
-        <button type="submit" disabled={!available} className="btn btn-primary flex-1 disabled:cursor-not-allowed disabled:opacity-50">
-          <IconCart width={18} height={18} />
+        <button
+          type="submit"
+          disabled={!available || buying}
+          className="btn flex-1 border border-navy bg-plate text-navy hover:bg-navy-wash disabled:cursor-not-allowed disabled:opacity-50"
+        >
           {!available ? 'Out of stock' : pending ? 'Adding…' : added ? 'Added' : 'Add to cart'}
         </button>
       </div>
+      {available && (
+        <button
+          type="submit"
+          data-buy-now
+          formAction={buyNow}
+          disabled={buying || pending}
+          className="btn btn-primary h-11 w-full disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {buying ? (
+            <>
+              <span className="spinner" aria-hidden="true" />
+              Opening checkout…
+            </>
+          ) : (
+            'Buy now'
+          )}
+        </button>
+      )}
       <p className="min-h-5 text-[12px] text-ink-3" aria-live="polite">
         {added && (
           <span className="rise inline-flex items-center gap-2 text-good">
@@ -90,7 +172,53 @@ export function AddToCart({ productId, variants, inStock }: { productId: string;
           </span>
         )}
       </p>
+      <ProfessionalsOnly open={notice} onClose={() => setNotice(false)} />
     </form>
+  )
+}
+
+/** Explains, in a modal, that ordering is for licensed medical professionals. */
+function ProfessionalsOnly({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    if (open && !dialog.open) dialog.showModal()
+    if (!open && dialog.open) dialog.close()
+  }, [open])
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      aria-labelledby="pro-only-title"
+      className="pro-dialog m-auto w-[min(440px,calc(100vw-32px))] rounded-[24px] border border-card-border bg-plate p-0 text-ink shadow-[0_30px_80px_rgb(14_26_51/0.3)] backdrop:bg-navy-deep/45 backdrop:backdrop-blur-[2px]"
+    >
+      <div className="flex flex-col items-start gap-4 p-7">
+        <span className="flex size-12 items-center justify-center rounded-[14px] bg-navy-tint text-navy">
+          <IconShield width={24} height={24} />
+        </span>
+        <div>
+          <h2 id="pro-only-title" className="text-[20px] font-semibold tracking-[-0.03em]">
+            For licensed medical professionals only
+          </h2>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-3">
+            Hans Biomed products can only be bought by licensed medical professionals with a verified professional account.
+            Your account is a general account, so you can browse products and prices but not order.
+          </p>
+        </div>
+        <div className="mt-2 grid w-full gap-3 sm:grid-cols-2">
+          <button type="button" autoFocus onClick={onClose} className="btn btn-primary h-11 justify-center">
+            OK, got it
+          </button>
+          <Link href="/contact" className="btn h-11 justify-center border border-rule-strong text-ink hover:bg-navy-wash">
+            Contact us
+          </Link>
+        </div>
+      </div>
+    </dialog>
   )
 }
 
