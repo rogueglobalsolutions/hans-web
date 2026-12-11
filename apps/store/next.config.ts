@@ -32,6 +32,13 @@ const nextConfig: NextConfig = {
         port: apiOrigin.port,
         pathname: "/uploads/product-images/**",
       },
+      {
+        // Promo banners uploaded in the admin.
+        protocol: apiOrigin.protocol.replace(":", "") as "http" | "https",
+        hostname: apiOrigin.hostname,
+        port: apiOrigin.port,
+        pathname: "/uploads/ads/**",
+      },
     ],
     // Local development serves the API from localhost, which the optimizer refuses by default.
     dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",

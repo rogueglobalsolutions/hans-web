@@ -37,6 +37,8 @@ interface TopProduct {
   category: string
 }
 
+const unitsLabel = (n: number) => `${n} ${n === 1 ? 'unit' : 'units'}`
+
 async function loadReports(token: string, period: ReportPeriod) {
   const params = periodParams(period)
   const range = `startDate=${encodeURIComponent(params.get('startDate')!)}&endDate=${encodeURIComponent(params.get('endDate')!)}`
@@ -210,10 +212,10 @@ function Analytics({ token }: { token: string }) {
                       </span>
                       <span className="analytics-figures">
                         <span className="analytics-primary">
-                          {sortBy === 'revenue' ? formatMoney(product.totalRevenue) : `${product.quantitySold} units`}
+                          {sortBy === 'revenue' ? formatMoney(product.totalRevenue) : unitsLabel(product.quantitySold)}
                         </span>
                         <span className="analytics-secondary">
-                          {sortBy === 'revenue' ? `${product.quantitySold} units` : formatMoney(product.totalRevenue)}
+                          {sortBy === 'revenue' ? unitsLabel(product.quantitySold) : formatMoney(product.totalRevenue)}
                         </span>
                       </span>
                     </>

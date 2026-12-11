@@ -20,6 +20,34 @@ export const getStorefront = cache(async (): Promise<Storefront> => {
   return body.data
 })
 
+/** A promo banner an admin set live for the store home (`GET /banners?placement=store`). */
+export interface StoreBanner {
+  id: string
+  title: string
+  subtitle: string | null
+  showTitle: boolean
+  imageUrl: string
+  linkUrl: string | null
+  linkLabel: string | null
+}
+
+/**
+ * The live store banners, in the admin's order. A failure hides the banners rather than the
+ * page: they are extras on top of the catalog.
+ */
+export const getBanners = cache(async (): Promise<StoreBanner[]> => {
+  try {
+    const res = await fetch(apiUrl('/banners?placement=store'), {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+    const body = (await res.json().catch(() => null)) as ApiResponse<StoreBanner[]> | null
+    return res.ok && body?.success && Array.isArray(body.data) ? body.data : []
+  } catch {
+    return []
+  }
+})
+
 export interface ProductPrice {
   price: number | null
   /** Lowest and highest variant price, when the variants differ. */

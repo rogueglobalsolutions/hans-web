@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { backendFetch } from '@/lib/api'
 import { requireUser } from '@/lib/auth'
-import { formatMoney } from '@/lib/catalog'
+import { formatMoney, productImage } from '@/lib/catalog'
 import { orderDate, statusTone } from '@/lib/orders'
 
 export const metadata: Metadata = { title: 'Order' }
@@ -22,7 +23,7 @@ interface Order {
   totalAmount: number
   trackingNumber: string | null
   shippingAddress: { address1: string; address2: string; city: string; state: string; zipCode: string; country: string }
-  items: { id: string; productName: string; variantLabel: string | null; quantity: number; lineTotal: number }[]
+  items: { id: string; productName: string; variantLabel: string | null; quantity: number; lineTotal: number; imageUrl?: string | null }[]
 }
 
 export default function OrderPage({ params, searchParams }: PageProps<'/orders/[id]'>) {
@@ -73,21 +74,27 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
       </div>
       {order.createdAt && <p className="mt-1 text-[12.5px] text-ink-3">Placed {orderDate(order.createdAt)}</p>}
       <ul className="mt-6 divide-y divide-rule rounded-[var(--radius-card)] border border-card-border bg-plate">
-        {order.items.map((item) => (
-          <li key={item.id} className="flex items-start justify-between gap-4 p-4 text-[13px]">
-            <div>
+        {order.items.map((item) => {
+          const image = productImage(item.imageUrl)
+          return (
+          <li key={item.id} className="flex items-start gap-4 p-4 text-[13px]">
+            <span className="relative size-14 shrink-0 overflow-hidden rounded-[10px] bg-well">
+              {image && <Image src={image} alt="" fill sizes="56px" className="object-cover" />}
+            </span>
+            <div className="min-w-0 flex-1">
               <p className="font-semibold">{item.productName}</p>
               {item.variantLabel && <p className="text-[11.5px] text-ink-3">{item.variantLabel}</p>}
               <p className="text-[11.5px] text-ink-3">Qty {item.quantity}</p>
             </div>
             <p className="tabular-nums">{formatMoney(item.lineTotal)}</p>
           </li>
-        ))}
+          )
+        })}
       </ul>
       <dl className="mt-4 ml-auto max-w-xs space-y-1.5 text-[13px]">
         <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd className="tabular-nums">{formatMoney(order.subtotal)}</dd></div>
         <div className="flex justify-between"><dt className="text-ink-2">Shipping</dt><dd className="tabular-nums">{formatMoney(order.shippingFee)}</dd></div>
-        {order.creditApplied > 0 && <div className="flex justify-between text-good"><dt>Credits</dt><dd className="tabular-nums">−{formatMoney(order.creditApplied)}</dd></div>}
+        {order.creditApplied > 0 && <div className="flex justify-between text-good"><dt>Credits</dt><dd className="tabular-nums">âˆ’{formatMoney(order.creditApplied)}</dd></div>}
         <div className="flex justify-between border-t border-rule pt-2 font-semibold"><dt>Paid by card</dt><dd className="tabular-nums">{formatMoney(order.cardAmount)}</dd></div>
       </dl>
       <p className="mt-6 text-[12.5px] text-ink-2">

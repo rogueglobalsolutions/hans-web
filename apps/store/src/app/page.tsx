@@ -6,7 +6,7 @@ import { IconArrowRight, IconTag } from '@/components/icons'
 import { SampleReviews } from '@/components/SampleReviews'
 import { ProductCard } from '@/components/ProductCard'
 import { campaign } from '@/lib/campaign'
-import { byIds, getPriceBook, getStorefront, productImage, type PriceBook } from '@/lib/catalog'
+import { byIds, getBanners, getPriceBook, getStorefront, productImage, type PriceBook, type StoreBanner } from '@/lib/catalog'
 
 export default function HomePage() {
   return (
@@ -25,7 +25,7 @@ async function Home() {
   } catch {
     return <Unavailable />
   }
-  const prices = await getPriceBook()
+  const [prices, banners] = await Promise.all([getPriceBook(), getBanners()])
   const { products, brands } = storefront
   if (!products.length) return <Unavailable empty />
 
@@ -42,7 +42,8 @@ async function Home() {
 
   return (
     <>
-      <Hero products={products} brands={brands} signedIn={!!prices} />
+      <Hero products={products} brands={brands} heroImages={storefront.heroImages ?? []} signedIn={!!prices} />
+      <PromoBanners banners={banners} />
       <BrandCircles brands={brands} />
 
       <section aria-labelledby="featured">
@@ -110,10 +111,13 @@ async function Home() {
 function Hero({
   products,
   brands,
+  heroImages,
   signedIn,
 }: {
   products: StorefrontProduct[]
   brands: StorefrontBrand[]
+  /** Photos picked in the admin (Store home), by position; null = the built-in photo. */
+  heroImages: (string | null)[]
   signedIn: boolean
 }) {
   const promos = brands.slice(0, 2)
@@ -142,9 +146,12 @@ function Hero({
         </div>
 
         <div className="relative hidden min-h-[300px] md:block" aria-hidden="true">
-          {HERO_PHOTOS.map((photo, i) => (
+          {HERO_PHOTOS.map((photo, i) => {
+            // A photo picked in the admin is already cropped to this frame's shape, so it is centred.
+            const picked = productImage(heroImages[i])
+            return (
             <div
-              key={photo.src.src}
+              key={i}
               className={`drift absolute ${photo.place}`}
               style={{ zIndex: i === 0 ? 2 : 1, ["--drift" as string]: `${-18 - i * 14}px` }}
             >
@@ -152,10 +159,15 @@ function Hero({
                 className="settle relative size-full overflow-hidden rounded-[18px] bg-plate shadow-[0_18px_40px_rgb(5_14_32/0.35)]"
                 style={{ animationDelay: `${120 + i * 140}ms` }}
               >
-                <Image src={photo.src} alt="" fill priority placeholder="blur" sizes="(min-width: 1024px) 24vw, 40vw" className={`object-cover ${photo.focus}`} />
+                {picked ? (
+                  <Image src={picked} alt="" fill priority sizes="(min-width: 1024px) 24vw, 40vw" className="object-cover" />
+                ) : (
+                  <Image src={photo.src} alt="" fill priority placeholder="blur" sizes="(min-width: 1024px) 24vw, 40vw" className={`object-cover ${photo.focus}`} />
+                )}
               </div>
             </div>
-          ))}
+            )
+          })}
         </div>
       </div>
 
@@ -168,7 +180,8 @@ function Hero({
   )
 }
 
-/** The hero's three stacked photos (public/campaign), each cropped to where its products sit. */
+/** The hero's three stacked photos (public/campaign), each cropped to where its products sit. The admin can
+ *  replace each one (Store home: hero-1..3); the frame shapes there match these (4:3, 1:1, 4:3). */
 const HERO_PHOTOS = [
   { src: campaign.kit, place: 'left-[1%] top-[24%] aspect-[4/3] w-[60%] rotate-[-4deg]', focus: 'object-[55%_70%]' },
   { src: campaign.mintLine, place: 'right-[4%] top-[6%] aspect-square w-[42%] rotate-[4deg]', focus: 'object-[50%_55%]' },
@@ -207,6 +220,72 @@ function PromoCard({ brand, tone }: { brand: StorefrontBrand; tone: 'navy' | 'we
         </div>
       )}
     </Link>
+  )
+}
+
+/* ─── Promo banners: set live in the admin (Banners), in the admin's order ─── */
+
+function PromoBanners({ banners }: { banners: StoreBanner[] }) {
+  if (!banners.length) return null
+  const single = banners.length === 1
+  return (
+    <section aria-label="Promotions">
+      <ul className={single ? 'grid' : 'flex snap-x snap-mandatory gap-4 overflow-x-auto pb-1 [scrollbar-width:none]'}>
+        {banners.map((banner, i) => (
+          <li
+            key={banner.id}
+            className={single ? '' : 'w-[86%] shrink-0 snap-start sm:w-[calc(50%-8px)]'}
+          >
+            <PromoBanner banner={banner} wide={single} eager={i === 0} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function PromoBanner({ banner, wide, eager }: { banner: StoreBanner; wide: boolean; eager: boolean }) {
+  const src = productImage(banner.imageUrl)
+  const body = (
+    <>
+      {src && (
+        <Image
+          src={src}
+          alt={banner.showTitle ? '' : banner.title}
+          fill
+          priority={eager}
+          sizes={wide ? '(min-width: 1280px) 1200px, 100vw' : '(min-width: 640px) 50vw, 86vw'}
+          className="object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.03]"
+        />
+      )}
+      {banner.showTitle && (
+        <div className="absolute inset-0 flex flex-col justify-end gap-3 bg-[linear-gradient(90deg,rgb(14_26_51/0.8),rgb(14_26_51/0.12)_72%)] p-6 text-on-navy sm:p-9">
+          <div className="max-w-[min(34rem,78%)]">
+            <h2 className="text-[clamp(19px,2.3vw,30px)] font-semibold leading-[1.05] tracking-[-0.03em]">{banner.title}</h2>
+            {banner.subtitle && <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-on-navy-2 sm:text-[14px]">{banner.subtitle}</p>}
+          </div>
+          {banner.linkUrl && banner.linkLabel && <span className="btn btn-sm btn-light w-fit">{banner.linkLabel}</span>}
+        </div>
+      )}
+    </>
+  )
+  const frame = `group relative block overflow-hidden rounded-[var(--radius-panel)] bg-navy ${
+    wide ? 'aspect-[2/1] sm:aspect-[3/1]' : 'aspect-[2/1]'
+  }`
+
+  // The link's name comes from the heading, or from the image's alt text when no title is written.
+  if (!banner.linkUrl) return <div className={frame}>{body}</div>
+  if (banner.linkUrl.startsWith('/')) {
+    return (
+      <Link href={banner.linkUrl} className={frame}>
+        {body}
+      </Link>
+    )
+  }
+  return (
+    <a href={banner.linkUrl} className={frame} target="_blank" rel="noopener noreferrer">
+      {body}
+    </a>
   )
 }
 

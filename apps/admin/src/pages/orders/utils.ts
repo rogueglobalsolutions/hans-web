@@ -14,6 +14,8 @@ export interface AdminOrderItem {
   quantity: number
   unitPrice: number
   lineTotal: number
+  /** First product photo; null when the product was deleted or has none. */
+  imageUrl?: string | null
 }
 
 export interface AdminShippingLabel {

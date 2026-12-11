@@ -78,7 +78,10 @@ export interface StorefrontProduct {
 export interface StorefrontBrand {
   name: string
   productCount: number
+  /** The photo the admin picked for this brand (Store home), else its first product's photo. */
   imageUrl: string | null
+  /** The first product's photo, used when the admin has not picked one. */
+  defaultImageUrl?: string | null
 }
 
 export interface Storefront {
@@ -87,6 +90,8 @@ export interface Storefront {
   /** Most units sold in paid orders over the last 90 days; empty when nothing sold. */
   bestSellerIds: string[]
   onSaleIds: string[]
+  /** The hero's three photos picked in the admin (Store home); null = the store's built-in photo. */
+  heroImages?: (string | null)[]
 }
 
 export interface CommerceProductList {

@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { IconArrowLeft, OrderProgress, PaymentState, StatusPill } from './shared'
+import { IconProductPlaceholder } from '../products/shared'
+import { hideBrokenImage, resolveImageUrl } from '../products/utils'
 import {
   API_BASE_URL,
   archivedAtOf,
@@ -442,16 +444,26 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
               </tr>
             </thead>
             <tbody>
-              {order.items.map((item) => (
+              {order.items.map((item) => {
+                const image = resolveImageUrl(item.imageUrl ?? null)
+                return (
                 <tr key={item.id}>
                   <td>
-                    {item.productName}
-                    {item.variantLabel ? <span className="orders-variant-label">{item.variantLabel}</span> : null}
+                    <div className="orders-item-product">
+                      <span className="orders-item-thumb">
+                        {image ? <img src={image} alt="" onError={hideBrokenImage} /> : <IconProductPlaceholder />}
+                      </span>
+                      <span>
+                        {item.productName}
+                        {item.variantLabel ? <span className="orders-variant-label">{item.variantLabel}</span> : null}
+                      </span>
+                    </div>
                   </td>
                   <td className="orders-col-qty num">{item.quantity}</td>
                   <td className="orders-col-money num">{formatCurrency(item.lineTotal, order.currency)}</td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
           <dl className="orders-kv orders-kv-money">

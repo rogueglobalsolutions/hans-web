@@ -17,7 +17,7 @@ export const MIN_PASSWORD = 8
 
 /** Sends JSON and returns `data`, or throws the backend's message (or its first validation error). */
 export async function sendJson<T>(
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   token: string,
   body?: unknown,

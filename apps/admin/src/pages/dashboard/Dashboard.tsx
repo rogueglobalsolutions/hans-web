@@ -13,6 +13,8 @@ import TrainingParticipants from '../customers/TrainingParticipants'
 import ContestDetail from '../customers/ContestDetail'
 import GalleryDetail from '../customers/GalleryDetail'
 import Discounts from '../discounts/Discounts'
+import Banners from '../content/Banners'
+import StoreHome from '../content/StoreHome'
 import Verifications from '../verifications/Verifications'
 import VerificationDetail from '../verifications/VerificationDetail'
 import Trainings from '../trainings/Trainings'
@@ -289,7 +291,7 @@ const NAV_GROUPS: NavGroup[] = [
       },
       { label: 'Discounts', path: '/discounts', icon: <IconDiscounts /> },
       { label: 'Push notifications', path: '/notifications', icon: <IconBell /> },
-      { label: 'Content', path: '/content', icon: <IconContent />, soon: true },
+      { label: 'Banners', path: '/banners', icon: <IconContent /> },
     ],
   },
   {
@@ -298,7 +300,7 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Markets', path: '/markets', icon: <IconMarkets />, soon: true },
       { label: 'Finance', path: '/finance', icon: <IconFinance /> },
       { label: 'Analytics', path: '/analytics', icon: <IconAnalytics /> },
-      { label: 'Online Store', path: '/online-store', icon: <IconStore />, soon: true },
+      { label: 'Online Store', path: '/online-store', icon: <IconStore /> },
     ],
   },
 ]
@@ -593,6 +595,8 @@ function Dashboard({ user, token, onLogout, onUserUpdate }: DashboardProps) {
             <Route path="/customers/segments/gallery/:entryId" element={<GalleryDetail token={token} />} />
             <Route path="/customers/segments/:trainingId" element={<TrainingParticipants token={token} />} />
             <Route path="/discounts" element={<Discounts token={token} />} />
+            <Route path="/banners" element={<Banners token={token} />} />
+            <Route path="/online-store" element={<StoreHome token={token} />} />
             <Route path="/customers/verifications" element={<Verifications token={token} />} />
             <Route path="/customers/verifications/:userId" element={<VerificationDetail token={token} />} />
             <Route path="/trainings" element={<Trainings token={token} />} />
