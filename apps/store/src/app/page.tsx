@@ -5,6 +5,7 @@ import type { Storefront, StorefrontBrand, StorefrontProduct } from '@hans/share
 import { IconArrowRight, IconTag } from '@/components/icons'
 import { SampleReviews } from '@/components/SampleReviews'
 import { ProductCard } from '@/components/ProductCard'
+import { builtInBrandLogo } from '@/lib/brandLogos'
 import { campaign } from '@/lib/campaign'
 import { byIds, getBanners, getPriceBook, getStorefront, productImage, type PriceBook, type StoreBanner } from '@/lib/catalog'
 
@@ -302,11 +303,24 @@ function BrandCircles({ brands }: { brands: StorefrontBrand[] }) {
       </div>
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(132px,1fr))] gap-x-4 gap-y-8 rounded-[var(--radius-panel)] border border-card-border bg-plate px-4 py-8 shadow-[var(--shadow-card)]">
         {brands.map((brand) => {
-          const src = productImage(brand.imageUrl)
+          // A logo is shown whole on white; without one, the brand photo fills the circle.
+          const logo = productImage(brand.logoUrl ?? null) ?? builtInBrandLogo(brand.name)
+          const src = logo ? null : productImage(brand.imageUrl)
           return (
             <li key={brand.name} className="flex justify-center">
               <Link href={`/shop?brand=${encodeURIComponent(brand.name)}`} className="group flex flex-col items-center gap-3 text-center">
-                <span className="relative size-[clamp(80px,8vw,108px)] overflow-hidden rounded-full border border-card-border bg-well ring-navy ring-offset-4 transition-[box-shadow] group-hover:ring-2">
+                <span
+                  className={`relative size-[clamp(80px,8vw,108px)] overflow-hidden rounded-full border border-card-border ring-navy ring-offset-4 transition-[box-shadow] group-hover:ring-2 ${logo ? 'bg-white' : 'bg-well'}`}
+                >
+                  {logo && (
+                    <Image
+                      src={logo}
+                      alt=""
+                      fill
+                      sizes="108px"
+                      className="object-contain p-[18%] transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.06]"
+                    />
+                  )}
                   {src && <Image src={src} alt="" fill sizes="108px" className="object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.06]" />}
                 </span>
                 <span>

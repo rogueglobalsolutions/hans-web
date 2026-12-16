@@ -126,6 +126,8 @@ export interface StorefrontBrand {
   imageUrl: string | null
   /** The first product's photo, used when the admin has not picked one. */
   defaultImageUrl?: string | null
+  /** Logo uploaded on the brand's collection (admin, Collections), for the round brand tiles. */
+  logoUrl?: string | null
 }
 
 export interface Storefront {

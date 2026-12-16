@@ -8,8 +8,7 @@ import { API_BASE_URL, authHeaders, hideBrokenImage, resolveImageUrl, type Admin
 import GradScale from '../../components/GradScale'
 import LedgerBand, { type LedgerSegment } from '../../components/LedgerBand'
 import './Products.css'
-import mintLogo from '../../assets/brands/mint.png'
-import klardieLogo from '../../assets/brands/klardie.png'
+import { collectionLogo } from './brandLogos'
 
 /* One navy shade per collection, shared by its band segment and its row tile. */
 const SERIES = [
@@ -21,13 +20,6 @@ const SERIES = [
 ]
 const OTHER = { band: 'rgba(255, 255, 255, 0.35)', tile: '#e1e5ec', ink: '#3f4b63' }
 const seriesOf = (index: number) => SERIES[index] ?? OTHER
-
-/** Brand logos from the mobile app (hans-native/assets/vendors). Lumina and MicronJet have none yet. */
-const BRAND_LOGOS: Record<string, string> = { mint: mintLogo, klardie: klardieLogo }
-
-function brandKey(name: string) {
-  return name.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase()
-}
 
 function initials(title: string) {
   const words = title.trim().split(/\s+/).filter(Boolean)
@@ -180,7 +172,7 @@ function Collections({ token }: CollectionsProps) {
               </thead>
               <tbody>
                 {filtered.map((collection, index) => {
-                  const logo = BRAND_LOGOS[brandKey(collection.ruleVendor ?? collection.title)]
+                  const logo = collectionLogo(collection)
                   // A brand collection without a logo shows its name, as the app does; a manual one its cover photo.
                   const image = !logo && !collection.ruleVendor ? resolveImageUrl(collection.imageUrl) : null
                   const tone = seriesOf(rank.get(collection.id) ?? SERIES.length)

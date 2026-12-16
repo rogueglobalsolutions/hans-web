@@ -50,6 +50,8 @@ export interface AdminCollection {
   productCount: number
   condition: string
   imageUrl: string | null
+  /** Uploaded logo (uploads/ads/logo_*.png); null shows the built-in logo or the brand name. */
+  logoUrl: string | null
 }
 
 export interface CollectionProductRow {
