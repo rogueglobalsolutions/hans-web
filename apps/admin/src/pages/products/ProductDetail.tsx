@@ -90,6 +90,8 @@ function ProductDetail({ id, token, onBack, onSaved }: ProductDetailProps) {
   const [status, setStatus] = useState<'active' | 'hidden'>('active')
   const [category, setCategory] = useState('')
   const [stockInput, setStockInput] = useState('0')
+  const [maxPerOrderInput, setMaxPerOrderInput] = useState('')
+  const [excludeFromDiscounts, setExcludeFromDiscounts] = useState(false)
 
   // Loading is derived from which request last finished, so the effect never sets state synchronously.
   const requestKey = JSON.stringify([id, token])
@@ -113,6 +115,8 @@ function ProductDetail({ id, token, onBack, onSaved }: ProductDetailProps) {
         setStatus(p.visibilityStatus)
         setCategory(p.category ?? '')
         setStockInput(String(p.stockQty))
+        setMaxPerOrderInput(p.maxPerOrder ? String(p.maxPerOrder) : '')
+        setExcludeFromDiscounts(p.excludeFromDiscounts === true)
       })
       .catch((err) => {
         if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Could not load product')
@@ -145,6 +149,8 @@ function ProductDetail({ id, token, onBack, onSaved }: ProductDetailProps) {
           category: category.trim() ? category.trim() : null,
           status,
           stockQty: Number(stockInput) || 0,
+          maxPerOrder: maxPerOrderInput.trim() ? Number(maxPerOrderInput) : null,
+          excludeFromDiscounts,
         }),
       })
       const json = await res.json()
@@ -297,6 +303,28 @@ function ProductDetail({ id, token, onBack, onSaved }: ProductDetailProps) {
 
             <p className="product-detail-label">Vendor</p>
             <p className="product-detail-readonly">{product.vendor || '—'}</p>
+          </div>
+
+          <div className="products-card product-detail-section">
+            <label className="product-detail-label" htmlFor="product-max-per-order">Limit per order</label>
+            <input
+              id="product-max-per-order"
+              type="number"
+              min={1}
+              placeholder="No limit"
+              value={maxPerOrderInput}
+              onChange={(e) => setMaxPerOrderInput(e.target.value)}
+            />
+            <p className="product-detail-hint">Most units one order may hold. Leave empty for no limit.</p>
+
+            <label className="product-detail-check">
+              <input
+                type="checkbox"
+                checked={excludeFromDiscounts}
+                onChange={(e) => setExcludeFromDiscounts(e.target.checked)}
+              />
+              Exclude from discount codes
+            </label>
           </div>
         </div>
       </div>

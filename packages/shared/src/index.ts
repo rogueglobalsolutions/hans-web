@@ -54,6 +54,10 @@ export interface CommerceProduct {
   vendor?: string | null
   imageUrl?: string | null
   variants: CommerceProductVariant[]
+  /** Most units one order may hold (all options together); null = no limit. */
+  maxPerOrder?: number | null
+  /** Discount codes take nothing off this product. */
+  excludeFromDiscounts?: boolean
 }
 
 /** Public store catalog (`GET /api/products/storefront`): no prices, readable without signing in. */

@@ -27,6 +27,10 @@ export interface AdminProduct {
   category: string | null
   vendor: string | null
   imageUrl: string | null
+  /** Most units of this product one order may hold; null means no limit. */
+  maxPerOrder?: number | null
+  /** Discount codes skip this product's lines. */
+  excludeFromDiscounts?: boolean
   variants?: AdminProductVariant[]
 }
 

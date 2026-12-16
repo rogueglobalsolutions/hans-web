@@ -1,7 +1,8 @@
 import 'server-only'
 import { cache } from 'react'
 import type { ApiResponse, CommerceProductList, Storefront, StorefrontProduct } from '@hans/shared'
-import { apiUrl, backendFetch } from './api'
+import { redirect } from 'next/navigation'
+import { apiUrl, backendFetch, isSessionRejected } from './api'
 import { getSession } from './session'
 
 /**
@@ -66,27 +67,30 @@ export type PriceBook = Map<string, ProductPrice>
 export const getPriceBook = cache(async (): Promise<PriceBook | null> => {
   const session = await getSession()
   if (!session) return null
+  type PricedList = CommerceProductList & { items: (CommerceProductList['items'][number] & { compareAtPrice?: number | null })[] }
+  let list: PricedList
   try {
-    const list = await backendFetch<CommerceProductList & { items: (CommerceProductList['items'][number] & { compareAtPrice?: number | null })[] }>(
-      '/products?limit=100',
-    )
-    const book: PriceBook = new Map()
-    for (const item of list.items) {
-      const variantPrices = item.variants.map((v) => v.price).filter((p): p is number => p != null)
-      const all = variantPrices.length ? variantPrices : item.price != null ? [item.price] : []
-      book.set(item.id, {
-        price: item.price,
-        min: all.length ? Math.min(...all) : null,
-        max: all.length ? Math.max(...all) : null,
-        compareAtPrice: item.compareAtPrice ?? null,
-        currency: item.currency || 'USD',
-      })
-    }
-    return book
-  } catch {
-    // An expired backend token reads as a guest rather than breaking the page.
+    list = await backendFetch<PricedList>('/products?limit=100')
+  } catch (e) {
+    // The backend no longer accepts this sign-in (account removed or suspended, token expired):
+    // end it, instead of showing a signed-in header over guest pages with no prices.
+    if (isSessionRejected(e)) redirect('/session-expired')
+    // Anything else (backend down) reads as a guest rather than breaking the page.
     return null
   }
+  const book: PriceBook = new Map()
+  for (const item of list.items) {
+    const variantPrices = item.variants.map((v) => v.price).filter((p): p is number => p != null)
+    const all = variantPrices.length ? variantPrices : item.price != null ? [item.price] : []
+    book.set(item.id, {
+      price: item.price,
+      min: all.length ? Math.min(...all) : null,
+      max: all.length ? Math.max(...all) : null,
+      compareAtPrice: item.compareAtPrice ?? null,
+      currency: item.currency || 'USD',
+    })
+  }
+  return book
 })
 
 /** Absolute URL of a product photo served by the API host. */
@@ -123,6 +127,9 @@ export interface CommerceItem {
   currency: string
   stockQty: number
   variants: CommerceVariant[]
+  /** Most units one order may hold, all options together; null = no limit. */
+  maxPerOrder: number | null
+  excludeFromDiscounts: boolean
 }
 
 /** Variant ids, prices and stock for the signed-in customer (null for a guest). */
@@ -139,6 +146,8 @@ export const getCommerceItems = cache(async (): Promise<Map<string, CommerceItem
           price: item.price,
           currency: item.currency || 'USD',
           stockQty: item.stockQty,
+          maxPerOrder: item.maxPerOrder ?? null,
+          excludeFromDiscounts: !!item.excludeFromDiscounts,
           variants: item.variants.map((v) => ({
             id: v.id,
             label: v.label || v.variant || 'Standard',

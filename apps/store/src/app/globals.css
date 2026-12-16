@@ -287,8 +287,11 @@
   pointer-events: none;
 }
 
-/* Full-screen auth pages (AuthShell's main.auth-page) take the whole window: no header or footer. */
-body:has(.auth-page) .site-chrome {
+/* Full-screen auth pages (AuthShell's main.auth-page) take the whole window: no header or footer.
+   First load, before the app runs: the page itself decides. After that, AuthChrome's .auth-open
+   decides, because pages left behind stay in the DOM (hidden) and would still match :has(). */
+html:not(.chrome-ready) body:has(.auth-page) .site-chrome,
+html.auth-open .site-chrome {
   display: none;
 }
 

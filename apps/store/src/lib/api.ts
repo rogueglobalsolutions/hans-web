@@ -21,6 +21,16 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * True when the backend refused the customer's token itself: the account was deleted or suspended
+ * (401), or the token expired or is invalid (403 "Invalid or expired token"). A 403 for a role that
+ * may not use an endpoint is not one: that customer is still signed in.
+ */
+export function isSessionRejected(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false
+  return error.status === 401 || (error.status === 403 && /invalid or expired token/i.test(error.message))
+}
+
 /** Calls the backend, sending the signed-in customer's token when there is one. */
 export async function backendFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const session = await getSession()

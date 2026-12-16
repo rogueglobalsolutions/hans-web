@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { AuthCardRow, AuthShell } from '@/components/AuthShell'
 import { IconTag, IconTruck, IconWallet } from '@/components/icons'
 import { campaign } from '@/lib/campaign'
@@ -13,7 +14,19 @@ const PERKS = [
   { icon: <IconWallet />, label: 'Account credits', detail: 'Applied for you at checkout' },
 ]
 
-export default function LoginPage() {
+type Search = Promise<{ expired?: string }>
+
+/** "You were signed out" after /session-expired ended a sign-in the backend no longer accepts. */
+async function ExpiredNote({ searchParams }: { searchParams: Search }) {
+  if ((await searchParams).expired !== '1') return null
+  return (
+    <p role="status" className="rise mt-6 rounded-[12px] bg-navy-wash px-4 py-3 text-[12.5px] text-navy">
+      You were signed out. Please sign in again to see prices and order.
+    </p>
+  )
+}
+
+export default function LoginPage({ searchParams }: { searchParams: Search }) {
   return (
     <AuthShell
       photo={campaign.fixPair}
@@ -39,6 +52,9 @@ export default function LoginPage() {
           Create one now
         </Link>
       </p>
+      <Suspense fallback={null}>
+        <ExpiredNote searchParams={searchParams} />
+      </Suspense>
       <div className="mt-9">
         <LoginForm />
       </div>

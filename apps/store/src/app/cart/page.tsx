@@ -54,17 +54,22 @@ async function Cart() {
     const variant = item?.variants.find((v) => v.id === line.v)
     const unit = variant?.price ?? item?.price ?? null
     const stock = variant ? variant.stockQty : item?.stockQty
-    return { line, product, variant, unit, stock, missing: !product || !item }
+    return { line, product, variant, unit, stock, max: item?.maxPerOrder ?? null, missing: !product || !item }
   })
+  // "Limit 2 per order" counts every option of a product together.
+  const unitsOf = (productId: string) => lines.reduce((sum, l) => sum + (l.p === productId ? l.q : 0), 0)
+  const overLimit = (r: (typeof rows)[number]) => r.max != null && unitsOf(r.line.p) > r.max
   const subtotal = rows.reduce((sum, r) => sum + (r.unit ?? 0) * r.line.q, 0)
-  const canOrder = rows.every((r) => !r.missing && r.unit != null)
+  const canOrder = rows.every((r) => !r.missing && r.unit != null && !overLimit(r))
 
   return (
     <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <ul className="flex flex-col">
-        {rows.map(({ line, product, variant, unit, stock, missing }) => {
+        {rows.map((row) => {
+          const { line, product, variant, unit, stock, max, missing } = row
           const key = lineKey(line)
           const src = productImage(product?.imageUrl)
+          const atLimit = max != null && unitsOf(line.p) >= max
           return (
             <CartRow key={key}>
             <div className="flex gap-4 rounded-[var(--radius-card)] border border-card-border bg-plate p-4">
@@ -80,6 +85,12 @@ async function Cart() {
                     {variant && <p className="text-[11.5px] text-ink-3">{variant.label}</p>}
                     {missing && <p className="text-[11.5px] text-crimson-deep">Remove this item to continue.</p>}
                     {stock != null && stock <= 0 && <p className="text-[11.5px] text-crimson-deep">Out of stock</p>}
+                    {max != null &&
+                      (overLimit(row) ? (
+                        <p className="text-[11.5px] text-crimson-deep">Limit {max} per order. Lower the quantity to continue.</p>
+                      ) : (
+                        <p className="text-[11.5px] text-ink-3">Limit {max} per order</p>
+                      ))}
                   </div>
                   <p className="shrink-0 text-[13.5px] font-semibold tabular-nums">{unit != null ? formatMoney(unit * line.q) : ''}</p>
                 </div>
@@ -90,7 +101,13 @@ async function Cart() {
                       −
                     </button>
                     <span className="w-8 text-center text-[12.5px] font-semibold tabular-nums">{line.q}</span>
-                    <button name="quantity" value={line.q + 1} aria-label="Increase quantity" className="h-9 w-9 text-ink-2 hover:text-navy">
+                    <button
+                      name="quantity"
+                      value={line.q + 1}
+                      aria-label="Increase quantity"
+                      disabled={atLimit}
+                      className="h-9 w-9 text-ink-2 hover:text-navy disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:text-ink-2"
+                    >
                       +
                     </button>
                   </form>
@@ -121,7 +138,9 @@ async function Cart() {
               Checkout
             </Link>
           ) : (
-            <p className="mt-5 text-[12px] text-crimson-deep">Remove unavailable items to continue.</p>
+            <p className="mt-5 text-[12px] text-crimson-deep">
+              {rows.some(overLimit) ? 'Lower the quantity of items over their per-order limit to continue.' : 'Remove unavailable items to continue.'}
+            </p>
           )
         ) : (
           <p className="mt-5 rounded-[10px] bg-well p-3 text-[12px] text-ink-2">

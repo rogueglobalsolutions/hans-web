@@ -209,6 +209,7 @@ async function Product({ params }: { params: PageProps<'/products/[id]'>['params
                 compareAt={saleOff ? (price?.compareAtPrice ?? null) : null}
                 currency={commerce?.currency}
                 canOrder={canOrder}
+                maxPerOrder={commerce?.maxPerOrder ?? null}
               />
             )}
 

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { backendFetch } from '@/lib/api'
 import { requireUser } from '@/lib/auth'
-import { formatMoney, productImage } from '@/lib/catalog'
+import { formatMoney, getStorefront, productImage } from '@/lib/catalog'
 import { orderDate, statusTone } from '@/lib/orders'
 import OrderTracking, { type Tracking } from '@/components/OrderTracking'
 import CancelOrderRequest from '@/components/CancelOrderRequest'
@@ -31,7 +31,7 @@ interface Order {
   trackingNumber: string | null
   tracking?: Tracking | null
   shippingAddress: { address1: string; address2: string; city: string; state: string; zipCode: string; country: string }
-  items: { id: string; productName: string; variantLabel: string | null; quantity: number; lineTotal: number; imageUrl?: string | null }[]
+  items: { id: string; productId?: string | null; productName: string; variantLabel: string | null; quantity: number; lineTotal: number; imageUrl?: string | null }[]
 }
 
 export default function OrderPage({ params, searchParams }: PageProps<'/orders/[id]'>) {
@@ -56,6 +56,9 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
   }
   const a = order.shippingAddress
   const status = order.medStatus ?? order.status
+  // An item opens its product page while the product is still in the store; an item whose product
+  // was since removed stays plain text instead of leading to "page not found".
+  const live = new Set((await getStorefront().catch(() => null))?.products.map((p) => p.id) ?? [])
   return (
     <>
       {placed && (
@@ -94,16 +97,24 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
       {status !== 'Cancelled' && status !== 'Pending Payment' && (
         <OrderTracking status={status} tracking={order.tracking ?? null} />
       )}
-      <ul className="mt-6 divide-y divide-rule rounded-[var(--radius-card)] border border-card-border bg-plate">
+      <ul className="mt-6 divide-y divide-rule overflow-hidden rounded-[var(--radius-card)] border border-card-border bg-plate">
         {order.items.map((item) => {
           const image = productImage(item.imageUrl)
+          const href = item.productId && live.has(item.productId) ? `/products/${item.productId}` : null
           return (
-          <li key={item.id} className="flex items-start gap-4 p-4 text-[13px]">
+          <li key={item.id} className={`relative flex items-start gap-4 p-4 text-[13px] ${href ? 'group transition-colors hover:bg-navy-wash' : ''}`}>
             <span className="relative size-14 shrink-0 overflow-hidden rounded-[10px] bg-well">
               {image && <Image src={image} alt="" fill sizes="56px" className="object-cover" />}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">{item.productName}</p>
+              {href ? (
+                // The link covers the whole row, so the photo and the price open the product too.
+                <Link href={href} className="font-semibold text-ink after:absolute after:inset-0 group-hover:text-navy group-hover:underline focus-visible:outline-none focus-visible:after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-navy">
+                  {item.productName}
+                </Link>
+              ) : (
+                <p className="font-semibold">{item.productName}</p>
+              )}
               {item.variantLabel && <p className="text-[11.5px] text-ink-3">{item.variantLabel}</p>}
               <p className="text-[11.5px] text-ink-3">Qty {item.quantity}</p>
             </div>

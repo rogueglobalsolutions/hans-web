@@ -1,6 +1,7 @@
 import Image, { type StaticImageData } from 'next/image'
 import Link from 'next/link'
 import { ViewTransition, type ReactNode } from 'react'
+import { AuthChrome } from './AuthChrome'
 import { AuthParallax } from './AuthParallax'
 
 /**
@@ -37,6 +38,7 @@ export function AuthShell({
     <main
       className={`auth-page grid min-h-dvh bg-plate ${wide ? 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]'}`}
     >
+      <AuthChrome />
       <section className={`relative flex flex-col px-6 py-8 sm:px-12 ${wide ? 'lg:px-[clamp(48px,6vw,104px)]' : 'lg:px-[clamp(48px,7vw,120px)]'}`}>
         <Link href="/" aria-label="Hans Biomed store home" style={{ ['--d' as string]: '0ms' }} className="rise self-start">
           <Image src="/hans-logo.png" alt="Hans Biomed" width={110} height={52} priority className="h-11 w-auto" />

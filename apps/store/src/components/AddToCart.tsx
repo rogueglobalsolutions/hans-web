@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { addToCart, buyNow } from '@/app/actions/cart'
+import { addToCart, addToCartQuietly, buyNow } from '@/app/actions/cart'
 import { IconShield } from './icons'
 
 export interface VariantOption {
@@ -22,6 +22,7 @@ export function AddToCart({
   compareAt = null,
   currency = 'USD',
   canOrder = true,
+  maxPerOrder = null,
 }: {
   productId: string
   variants: VariantOption[]
@@ -33,7 +34,11 @@ export function AddToCart({
   currency?: string
   /** False for a general account: the buttons explain that only licensed professionals can buy. */
   canOrder?: boolean
+  /** "Limit 2 kits per order": the most one order may hold, all options together; null = no limit. */
+  maxPerOrder?: number | null
 }) {
+  const maxQty = Math.min(99, maxPerOrder ?? 99)
+  const [limited, setLimited] = useState<string | null>(null)
   const [notice, setNotice] = useState(false)
   const firstAvailable = variants.find((v) => v.inStock) ?? variants[0]
   const [variantId, setVariantId] = useState(firstAvailable?.id ?? '')
@@ -67,10 +72,16 @@ export function AddToCart({
     e.preventDefault()
     if (pending) return
     const data = new FormData(e.currentTarget)
-    data.set('quiet', '1')
-    flyToCart()
+    setLimited(null)
     startTransition(async () => {
-      await addToCart(data)
+      const res = await addToCartQuietly(data)
+      if (!res.ok) return
+      // At the per-order limit nothing more goes in: say so instead of "Added".
+      if (res.limited) {
+        setLimited(res.limited)
+        return
+      }
+      flyToCart()
       setAdded(true)
       window.setTimeout(() => setAdded(false), 2600)
     })
@@ -132,7 +143,13 @@ export function AddToCart({
           <span className="w-8 text-center text-[13.5px] font-semibold tabular-nums" aria-live="polite">
             {quantity}
           </span>
-          <button type="button" aria-label="Increase quantity" onClick={() => setQuantity((q) => Math.min(99, q + 1))} className="h-11 w-11 text-[16px] text-ink-2 hover:text-navy">
+          <button
+            type="button"
+            aria-label="Increase quantity"
+            onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+            disabled={quantity >= maxQty}
+            className="h-11 w-11 text-[16px] text-ink-2 hover:text-navy disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:text-ink-2"
+          >
             +
           </button>
         </div>
@@ -144,6 +161,9 @@ export function AddToCart({
           {!available ? 'Out of stock' : pending ? 'Adding…' : added ? 'Added' : 'Add to cart'}
         </button>
       </div>
+      {maxPerOrder != null && (
+        <p className="-mt-1 text-[12px] font-medium text-ink-2">Limit {maxPerOrder} per order.</p>
+      )}
       {available && (
         <button
           type="submit"
@@ -166,6 +186,14 @@ export function AddToCart({
         {added && (
           <span className="rise inline-flex items-center gap-2 text-good">
             Added to your cart.
+            <Link href="/cart" className="font-semibold text-navy underline">
+              View cart
+            </Link>
+          </span>
+        )}
+        {limited && !added && (
+          <span className="rise inline-flex flex-wrap items-center gap-2 text-crimson-deep">
+            {limited}
             <Link href="/cart" className="font-semibold text-navy underline">
               View cart
             </Link>

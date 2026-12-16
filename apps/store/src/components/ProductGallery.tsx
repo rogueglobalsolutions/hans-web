@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { playMorph, takeMorphOrigin } from '@/lib/morph'
+import { ImageLightbox } from './ImageLightbox'
 
 const photoClass = 'object-contain p-4 transition-[scale] duration-500 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]'
 
@@ -24,6 +25,8 @@ export function ProductGallery({ id, name, images }: { id: string; name: string;
     if (origin && frame.current) playMorph(frame.current, origin)
   }, [id])
 
+  const [viewing, setViewing] = useState(false)
+
   const markLoaded = (src: string) => setLoaded((s) => (s.has(src) ? s : new Set(s).add(src)))
   const layers = base && current !== base ? [base, current] : current ? [current] : []
 
@@ -32,7 +35,17 @@ export function ProductGallery({ id, name, images }: { id: string; name: string;
       <div
         ref={frame}
         data-fly-source
-        className="group relative aspect-[4/3] overflow-hidden rounded-[var(--radius-panel)] border border-card-border bg-plate"
+        role={current ? 'button' : undefined}
+        tabIndex={current ? 0 : undefined}
+        aria-label={current ? `Open photo of ${name} full screen` : undefined}
+        onClick={() => current && setViewing(true)}
+        onKeyDown={(e) => {
+          if (current && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault()
+            setViewing(true)
+          }
+        }}
+        className={`group relative aspect-[4/3] overflow-hidden rounded-[var(--radius-panel)] border border-card-border bg-plate outline-none focus-visible:ring-2 focus-visible:ring-navy ${current ? 'cursor-zoom-in' : ''}`}
       >
         {layers.length ? (
           layers.map((src, i) => {
@@ -76,6 +89,19 @@ export function ProductGallery({ id, name, images }: { id: string; name: string;
             </li>
           ))}
         </ul>
+      )}
+
+      {images.length > 0 && (
+        <ImageLightbox
+          images={images}
+          name={name}
+          open={viewing}
+          start={index}
+          onClose={(i) => {
+            setViewing(false)
+            setIndex(i)
+          }}
+        />
       )}
     </div>
   )

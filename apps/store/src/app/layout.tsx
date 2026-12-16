@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Geist } from 'next/font/google'
+import { ChromeReady } from '@/components/AuthChrome'
 import { SiteFooter } from '@/components/SiteFooter'
 import { SiteHeader } from '@/components/SiteHeader'
 import { storeUrl } from '@/lib/site'
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <div className="site-chrome contents">
           <SiteFooter />
         </div>
+        <ChromeReady />
       </body>
     </html>
   )
