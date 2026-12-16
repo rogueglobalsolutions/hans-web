@@ -39,26 +39,39 @@ function Login({ onLoginSuccess }: LoginProps) {
   const [shown, setShown] = useState(false)
   // Each failed attempt re-keys the message so the shake plays again.
   const [attempt, setAttempt] = useState(0)
+  // Admin accounts confirm a code sent to their email after the password.
+  const [challenge, setChallenge] = useState<{ id: string; emailHint: string } | null>(null)
+  const [code, setCode] = useState('')
+  const [notice, setNotice] = useState('')
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const post = async (path: string, body: object) => {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    return { ok: res.ok, json: await res.json().catch(() => null) }
+  }
+
+  /** Password step; also "Send a new code", which signs in again with the same details. */
+  const requestLogin = async (resend = false) => {
     setError('')
+    setNotice('')
     setLoading(true)
     setAttempt((n) => n + 1)
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/web/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      })
-      const json = await res.json()
-
-      if (!res.ok || !json.success) {
-        setError(json.message || 'Login failed. Please try again.')
+      const { ok, json } = await post('/api/web/auth/login', { email, password })
+      if (!ok || !json?.success) {
+        setError(json?.message || 'Login failed. Please try again.')
         return
       }
-
+      if (json.data.otpRequired) {
+        setChallenge({ id: json.data.challengeId, emailHint: json.data.emailHint })
+        setCode('')
+        if (resend) setNotice('We sent a new code. Earlier codes no longer work.')
+        return
+      }
       onLoginSuccess(json.data.token, json.data.user)
     } catch {
       setError('Could not reach the server. Please try again.')
@@ -67,11 +80,108 @@ function Login({ onLoginSuccess }: LoginProps) {
     }
   }
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    void requestLogin()
+  }
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!challenge) return
+    setError('')
+    setNotice('')
+    setLoading(true)
+    setAttempt((n) => n + 1)
+
+    try {
+      const { ok, json } = await post('/api/web/auth/login/verify', { challengeId: challenge.id, code })
+      if (!ok || !json?.success) {
+        setError(json?.message || 'The code could not be checked. Please try again.')
+        return
+      }
+      onLoginSuccess(json.data.token, json.data.user)
+    } catch {
+      setError('Could not reach the server. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const backToPassword = () => {
+    setChallenge(null)
+    setCode('')
+    setError('')
+    setNotice('')
+  }
+
   return (
     <main id="login">
       <section className="login-main">
         <img src={hansLogo} alt="Hans Biomed" className="login-logo rise" style={step(0)} />
 
+        {challenge ? (
+          <div className="login-wrap" key="code">
+            <h1 className="login-title auth-title" style={step(0)}>
+              Check your email
+            </h1>
+            <p className="login-lede rise" style={step(80)}>
+              We sent a 6-digit sign-in code to <strong>{challenge.emailHint}</strong>. It expires in 10 minutes.
+            </p>
+
+            <form className="login-form" onSubmit={handleVerify}>
+              <div className="login-group rise" style={step(160)}>
+                <label htmlFor="code">Sign-in code</label>
+                <div className="login-field">
+                  <IconLock />
+                  <input
+                    id="code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, '').slice(0, 7))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="6-digit code"
+                    className="login-code-input"
+                    autoFocus
+                    required
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <p key={attempt} className="login-error shake" role="alert">
+                  {error}
+                </p>
+              )}
+              {notice && !error && (
+                <p className="login-notice" role="status">
+                  {notice}
+                </p>
+              )}
+
+              <div className="rise login-submit-wrap" style={step(240)}>
+                <button type="submit" className="login-submit" disabled={loading || code.replace(/\s/g, '').length !== 6}>
+                  {loading ? (
+                    <>
+                      <span className="login-spinner" aria-hidden="true" />
+                      Checking…
+                    </>
+                  ) : (
+                    'Verify and sign in'
+                  )}
+                </button>
+              </div>
+
+              <div className="login-code-actions rise" style={step(300)}>
+                <button type="button" className="login-link-button" onClick={() => void requestLogin(true)} disabled={loading}>
+                  Send a new code
+                </button>
+                <button type="button" className="login-link-button" onClick={backToPassword} disabled={loading}>
+                  Use a different account
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : (
         <div className="login-wrap">
           <h1 className="login-title auth-title" style={step(80)}>
             Sign in
@@ -150,6 +260,7 @@ function Login({ onLoginSuccess }: LoginProps) {
             </div>
           </form>
         </div>
+        )}
       </section>
 
       <div className="login-aside">

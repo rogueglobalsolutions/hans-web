@@ -30,6 +30,8 @@ async function backendLogin(email: string, password: string): Promise<LoginResul
     const body = (await res.json().catch(() => null)) as ApiResponse<LoginData> | null
     if (res.status === 429) return { error: 'Too many attempts. Please wait and try again.' }
     if (!res.ok || !body?.success || !body.data) return { error: body?.message || 'Invalid email or password.' }
+    // Admin accounts answer with a sign-in code step instead of a session; they use the admin site.
+    if (!body.data.token || !body.data.user) return { error: 'This account cannot sign in to the store.' }
     return { data: body.data }
   } catch {
     return { error: 'We could not reach the server. Please try again.' }
