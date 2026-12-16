@@ -11,15 +11,6 @@ import { SearchBox } from './SearchBox'
 export function SiteHeader() {
   return (
     <header className="header-shadow sticky top-0 z-40 border-b border-card-border bg-plate/95 backdrop-blur-md">
-      <div className="bg-navy-deep text-[11.5px] text-on-navy-2">
-        <div className="shell flex h-9 items-center justify-between gap-4">
-          <p className="truncate">Hans Biomed products for aesthetic practice</p>
-          <Suspense fallback={<span className="hidden sm:inline">&nbsp;</span>}>
-            <PriceNote />
-          </Suspense>
-        </div>
-      </div>
-
       <div className="shell flex h-[72px] items-center gap-4 sm:gap-8">
         <Link href="/" className="shrink-0" aria-label="Hans Biomed store home">
           <Image src="/hans-logo.png" alt="Hans Biomed" width={110} height={52} priority className="h-10 w-auto" />
@@ -46,16 +37,6 @@ export function SiteHeader() {
         <BrandNav />
       </Suspense>
     </header>
-  )
-}
-
-async function PriceNote() {
-  const user = await getCurrentUser()
-  if (user) return <p className="hidden shrink-0 sm:block">Signed in · prices shown</p>
-  return (
-    <Link href="/login" className="hidden shrink-0 font-semibold text-on-navy hover:underline sm:block">
-      Sign in to see prices and order
-    </Link>
   )
 }
 

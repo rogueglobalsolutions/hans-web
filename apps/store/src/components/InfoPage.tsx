@@ -9,12 +9,3 @@ export function InfoPage({ title, intro, children }: { title: string; intro?: st
     </main>
   )
 }
-
-/** Marks text that still needs real wording from the business, so nothing is invented. */
-export function ToDo({ children }: { children: ReactNode }) {
-  return (
-    <p className="rounded-[var(--radius-card)] border border-dashed border-rule-strong bg-plate-2 px-4 py-3 text-[12.5px] text-ink-3">
-      {children}
-    </p>
-  )
-}
