@@ -11,10 +11,13 @@ import type { CheckoutMode } from '@/lib/cart'
 import { loadStripe } from '@stripe/stripe-js'
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js'
 import {
+  checkAddress,
   createIntent,
   discardIntent,
   finalizeOrder,
   quoteOrder,
+  type AddressCheck,
+  type CheckedAddress,
   type CheckoutInput,
   type Quote,
   type ShippingMethod,
@@ -30,6 +33,14 @@ export interface Profile {
 }
 
 const money = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
+
+/** "Mon, Dec 21" from a YYYY-MM-DD the backend sends (a calendar day, so read in UTC). */
+const deliveryDay = (date: string) =>
+  new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+
+/** The fields UPS checks, as one key: the same address is asked about once. */
+const addressKey = (a: AddressFields) =>
+  [a.address1, a.address2, a.city, a.state, a.zipCode, a.country].map((v) => v.trim().toUpperCase()).join('|')
 
 /** Which address the order ships to: the sign-up one, a saved one (its id), or one typed here. */
 type ShipChoice = 'registered' | 'new' | string
@@ -111,6 +122,11 @@ function Form({ profile, items, mode }: { profile: Profile; items: CheckoutItem[
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
   const seq = useRef(0)
+  // Discount code: what is typed, and the code that is on the order once the backend accepted it.
+  const [codeDraft, setCodeDraft] = useState('')
+  const [appliedCode, setAppliedCode] = useState<string | null>(null)
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const [applying, startApply] = useTransition()
 
   const input: CheckoutInput = {
     address1: addr.address1,
@@ -121,6 +137,7 @@ function Form({ profile, items, mode }: { profile: Profile; items: CheckoutItem[
     country: addr.country,
     shippingMethod: method,
     applyCredits: useCredits,
+    discountCode: appliedCode ?? undefined,
     mode,
   }
   const complete = isComplete(addr)
@@ -145,8 +162,69 @@ function Form({ profile, items, mode }: { profile: Profile; items: CheckoutItem[
     return () => clearTimeout(timer)
   }, [key, complete])
 
+  // UPS address check: asked once per address, a little after typing stops. It never blocks payment.
+  const addrKey = addressKey(addr)
+  const [checks, setChecks] = useState<Record<string, AddressCheck>>({})
+  const [kept, setKept] = useState<Record<string, true>>({})
+  useEffect(() => {
+    if (!complete || checks[addrKey]) return
+    let live = true
+    const timer = setTimeout(async () => {
+      const res = await checkAddress(addr)
+      if (live) setChecks((prev) => ({ ...prev, [addrKey]: res }))
+    }, 900)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+    // addr is fully described by addrKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addrKey, complete, checks])
+  const addrCheck = complete && !kept[addrKey] ? checks[addrKey] : undefined
+
+  /** Ships to UPS's version of the address, typed in as a new address the customer can still edit. */
+  function takeSuggestion(c: CheckedAddress) {
+    const next: AddressFields = { ...c, country: addr.country || c.country }
+    setChecks((prev) => ({ ...prev, [addressKey(next)]: { status: 'valid', classification: 'unknown', candidates: [] } }))
+    setNewAddr(next)
+    setChoice('new')
+  }
+
   const quote = complete ? latestQuote : null
+  const estimates = complete ? latestQuote?.deliveryEstimates ?? null : null
   const cardlessTotal = quote != null && quote.amountDueUsd <= 0
+
+  /** Prices the order with the typed code; the code is kept only if the backend takes money off. */
+  function applyCode() {
+    const code = codeDraft.trim()
+    if (!code || applying) return
+    if (!complete) {
+      setCodeError('Enter your address first, then apply the code.')
+      return
+    }
+    setCodeError(null)
+    startApply(async () => {
+      const res = await quoteOrder({ ...input, discountCode: code })
+      if (!res.ok) {
+        setCodeError(res.error)
+        return
+      }
+      if (!res.data.discountUsd || res.data.discountUsd <= 0) {
+        setCodeError('This code does not take anything off this order.')
+        return
+      }
+      seq.current++ // a slower quote still on its way must not replace this one
+      setAppliedCode(res.data.discountCode ?? code.toUpperCase())
+      setQuote(res.data)
+      setQuoteError(null)
+      setCodeDraft('')
+    })
+  }
+
+  function removeCode() {
+    setAppliedCode(null)
+    setCodeError(null)
+  }
 
   async function pay(e: React.FormEvent) {
     e.preventDefault()
@@ -221,6 +299,34 @@ function Form({ profile, items, mode }: { profile: Profile; items: CheckoutItem[
               )}
             </div>
           )}
+          {addrCheck && (addrCheck.status === 'corrected' || addrCheck.status === 'ambiguous') && addrCheck.candidates.length > 0 && (
+            <div role="status" className="rise mt-4 rounded-[10px] border border-rule-strong bg-well p-3.5 text-[13px]">
+              <p className="font-semibold text-ink">{addrCheck.status === 'corrected' ? 'UPS suggests this address' : 'UPS found a few close matches'}</p>
+              <p className="mt-0.5 text-[12px] text-ink-2">Using the address UPS knows helps the package arrive without delay.</p>
+              <ul className="mt-3 flex flex-col gap-2">
+                {addrCheck.candidates.map((c) => (
+                  <li key={addressKey({ ...c, address2: c.address2 ?? '' })} className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-rule bg-plate p-3">
+                    <AddressLines a={c} className="min-w-0 text-[12.5px]" />
+                    <button type="button" onClick={() => takeSuggestion(c)} disabled={paying} className="btn btn-sm border border-navy bg-plate text-navy hover:bg-navy-wash disabled:opacity-50">
+                      Use this address
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" onClick={() => setKept((prev) => ({ ...prev, [addrKey]: true }))} className="mt-3 text-[12px] font-medium text-navy underline-offset-2 hover:underline">
+                Keep the address I entered
+              </button>
+            </div>
+          )}
+          {addrCheck?.status === 'not_found' && (
+            <div role="status" className="rise mt-4 rounded-[10px] bg-crimson-tint p-3.5 text-[12.5px] text-crimson-deep">
+              <p className="font-semibold">UPS could not find this address</p>
+              <p className="mt-0.5">Check the street, city and ZIP code so the package is not sent back. You can still order if it is correct.</p>
+              <button type="button" onClick={() => setKept((prev) => ({ ...prev, [addrKey]: true }))} className="mt-2 text-[12px] font-medium underline-offset-2 hover:underline">
+                The address is correct
+              </button>
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="ship-method" className="rounded-[var(--radius-card)] border border-card-border bg-plate p-5 sm:p-6">
@@ -236,10 +342,14 @@ function Form({ profile, items, mode }: { profile: Profile; items: CheckoutItem[
             ).map(([value, label]) => (
               <label key={value} className={`flex cursor-pointer items-center gap-3 rounded-[10px] border p-3.5 text-[13px] ${method === value ? 'border-navy bg-navy-wash' : 'border-rule'}`}>
                 <input type="radio" name="method" checked={method === value} onChange={() => setMethod(value)} className="accent-[var(--color-navy)]" />
-                {label}
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+                  <span>{label}</span>
+                  {estimates?.[value] && <span className="text-[12px] text-ink-2">Arrives about {deliveryDay(estimates[value].date)}</span>}
+                </span>
               </label>
             ))}
           </div>
+          {estimates && <p className="mt-2 text-[11.5px] text-ink-3">Delivery dates are UPS estimates and may change once the order ships.</p>}
           {profile.creditBalance > 0 && (
             <label className="mt-4 flex cursor-pointer items-center gap-3 text-[13px]">
               <input type="checkbox" checked={useCredits} onChange={(e) => setUseCredits(e.target.checked)} className="size-4 accent-[var(--color-navy)]" />
@@ -285,9 +395,69 @@ function Form({ profile, items, mode }: { profile: Profile; items: CheckoutItem[
           ))}
         </ul>
         {mode === 'buy' && <p className="mt-3 text-[11.5px] text-ink-3">Only this item is in this order. Your cart stays as it is.</p>}
+        <div className="mt-4 border-b border-rule pb-4">
+          {appliedCode ? (
+            <div className="flex items-center justify-between gap-3 rounded-[10px] bg-good-tint px-3 py-2.5 text-[12.5px] text-good">
+              <span className="min-w-0">
+                Code <strong className="font-semibold tracking-[0.04em]">{appliedCode}</strong> applied
+              </span>
+              <button type="button" onClick={removeCode} disabled={paying} className="shrink-0 text-[12px] font-medium underline-offset-2 hover:underline disabled:opacity-50">
+                Remove
+              </button>
+            </div>
+          ) : (
+            <>
+              <label htmlFor="discount-code" className="mb-1 block text-[11.5px] font-medium text-ink-2">
+                Discount code
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="discount-code"
+                  value={codeDraft}
+                  maxLength={64}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  disabled={applying || paying}
+                  aria-invalid={codeError ? true : undefined}
+                  aria-describedby={codeError ? 'discount-code-error' : undefined}
+                  onChange={(e) => {
+                    setCodeDraft(e.target.value)
+                    if (codeError) setCodeError(null)
+                  }}
+                  onKeyDown={(e) => {
+                    // Enter applies the code; it must not submit the payment form.
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      applyCode()
+                    }
+                  }}
+                  className="h-10 min-w-0 flex-1 rounded-[10px] border border-rule-strong bg-plate px-3 text-[13px] uppercase text-ink outline-none placeholder:normal-case placeholder:text-ink-3 focus:border-navy"
+                />
+                <button
+                  type="button"
+                  onClick={applyCode}
+                  disabled={!codeDraft.trim() || applying || paying}
+                  className="btn btn-sm h-10 border border-navy bg-plate text-navy hover:bg-navy-wash disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {applying ? <span className="spinner" aria-hidden="true" /> : null}
+                  {applying ? 'Checking…' : 'Apply'}
+                </button>
+              </div>
+            </>
+          )}
+          {codeError && (
+            <p id="discount-code-error" role="alert" className="mt-2 text-[11.5px] text-crimson-deep">
+              {codeError}
+            </p>
+          )}
+        </div>
         {quote ? (
           <dl className="mt-4 space-y-2 text-[13px]" aria-busy={quoting}>
             <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd key={quote.subtotalUsd} className="tick tabular-nums">{money(quote.subtotalUsd)}</dd></div>
+            {quote.discountUsd > 0 && (
+              <div className="flex justify-between text-good"><dt>Discount{quote.discountCode ? ` (${quote.discountCode})` : ''}</dt><dd key={quote.discountUsd} className="tick tabular-nums">−{money(quote.discountUsd)}</dd></div>
+            )}
             <div className="flex justify-between"><dt className="text-ink-2">Shipping{quote.serviceName ? ` (${quote.serviceName})` : ''}</dt><dd key={quote.shippingFeeUsd} className="tick tabular-nums">{money(quote.shippingFeeUsd)}</dd></div>
             {quote.creditAppliedUsd > 0 && (
               <div className="flex justify-between text-good"><dt>Credits</dt><dd className="tabular-nums">−{money(quote.creditAppliedUsd)}</dd></div>

@@ -834,7 +834,7 @@ function DraftEditor({ token, canSeeOrders }: DraftEditorProps) {
                       <button
                         type="button"
                         className="orders-label-link num"
-                        onClick={() => navigate('/orders', { state: { orderId: draft.order!.id } })}
+                        onClick={() => navigate(`/orders/${encodeURIComponent(draft.order!.id)}`)}
                       >
                         {draft.order.orderNumber}
                       </button>

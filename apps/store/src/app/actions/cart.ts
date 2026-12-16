@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth'
 import { getCart, lineKey, MAX_LINE_QTY, saveBuyNow, saveCart } from '@/lib/cart'
+import { syncCartToAccount } from '@/lib/cartSync'
 
 const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value.trim() : '')
 
@@ -25,6 +26,7 @@ export async function addToCart(formData: FormData) {
   if (existing) existing.q = Math.min(MAX_LINE_QTY, existing.q + Math.max(1, q))
   else lines.push({ p, v, q: Math.min(MAX_LINE_QTY, Math.max(1, q)) })
   await saveCart(lines)
+  await syncCartToAccount(lines)
   // The product page adds in place (the photo flies to the cart); the no-script form still goes to /cart.
   if (formData.get('quiet') !== '1') redirect('/cart')
 }
@@ -49,10 +51,13 @@ export async function setLineQuantity(formData: FormData) {
     return q >= 1 ? [{ ...l, q: Math.min(MAX_LINE_QTY, q) }] : []
   })
   await saveCart(next)
+  await syncCartToAccount(next)
 }
 
 export async function removeLine(formData: FormData) {
   const key = text(formData.get('key'))
   const lines = await getCart()
-  await saveCart(lines.filter((l) => lineKey(l) !== key))
+  const next = lines.filter((l) => lineKey(l) !== key)
+  await saveCart(next)
+  await syncCartToAccount(next)
 }

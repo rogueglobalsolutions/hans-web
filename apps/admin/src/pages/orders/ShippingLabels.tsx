@@ -202,7 +202,7 @@ function ShippingLabels({ token }: { token: string }) {
     }
   }
 
-  const openOrder = (orderId: string) => navigate('/orders', { state: { orderId } })
+  const openOrder = (orderId: string) => navigate(`/orders/${encodeURIComponent(orderId)}`)
 
   return (
     <>

@@ -74,6 +74,9 @@ export interface AdminOrderDetail extends AdminOrderSummary {
     country: string | null
   }
   subtotal: number
+  /** Discount code used at checkout and the amount it took off the merchandise. */
+  discountCode?: string | null
+  discount?: number
   shippingFee: number
   tax: number
   notes: string | null

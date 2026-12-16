@@ -7,17 +7,23 @@ import { requireUser } from '@/lib/auth'
 import { formatMoney, productImage } from '@/lib/catalog'
 import { orderDate, statusTone } from '@/lib/orders'
 import OrderTracking, { type Tracking } from '@/components/OrderTracking'
+import CancelOrderRequest from '@/components/CancelOrderRequest'
 
 export const metadata: Metadata = { title: 'Order' }
 
 interface Order {
+  id: string
   orderNumber: string
+  cancellationRequested?: boolean
+  cancellationRequestReason?: string | null
   status: string
   medStatus?: string
   trackingUrl?: string | null
   courierName?: string | null
   createdAt?: string
   subtotal: number
+  discountCode?: string | null
+  discount?: number
   shippingFee: number
   creditApplied: number
   cardAmount: number
@@ -75,6 +81,15 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
         <span className={`chip ${statusTone(status)}`}>{status}</span>
       </div>
       {order.createdAt && <p className="mt-1 text-[12.5px] text-ink-3">Placed {orderDate(order.createdAt)}</p>}
+      {order.cancellationRequested && (
+        <div role="status" className="mt-5 rounded-[var(--radius-card)] bg-crimson-tint p-4 text-[13px] text-crimson-deep">
+          <p className="font-semibold">Cancellation requested</p>
+          <p className="mt-0.5">
+            Our team is reviewing your request{order.cancellationRequestReason ? `: “${order.cancellationRequestReason}”` : '.'} The
+            result shows on this page.
+          </p>
+        </div>
+      )}
       {/* Delivery first: once paid, "where is my parcel" is the question this page answers. */}
       {status !== 'Cancelled' && status !== 'Pending Payment' && (
         <OrderTracking status={status} tracking={order.tracking ?? null} />
@@ -99,6 +114,7 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
       </ul>
       <dl className="mt-4 ml-auto max-w-xs space-y-1.5 text-[13px]">
         <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd className="tabular-nums">{formatMoney(order.subtotal)}</dd></div>
+        {(order.discount ?? 0) > 0 && <div className="flex justify-between text-good"><dt>Discount{order.discountCode ? ` (${order.discountCode})` : ''}</dt><dd className="tabular-nums">−{formatMoney(order.discount ?? 0)}</dd></div>}
         <div className="flex justify-between"><dt className="text-ink-2">Shipping</dt><dd className="tabular-nums">{formatMoney(order.shippingFee)}</dd></div>
         {order.creditApplied > 0 && <div className="flex justify-between text-good"><dt>Credits</dt><dd className="tabular-nums">−{formatMoney(order.creditApplied)}</dd></div>}
         <div className="flex justify-between border-t border-rule pt-2 font-semibold"><dt>Paid by card</dt><dd className="tabular-nums">{formatMoney(order.cardAmount)}</dd></div>
@@ -110,6 +126,10 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
       <div className="mt-8 flex flex-wrap gap-3">
         <Link href="/orders" className="btn border border-navy bg-plate text-navy hover:bg-navy-wash">All my orders</Link>
         <Link href="/shop" className="btn btn-primary">Continue shopping</Link>
+        {/* Same rule as the backend and the app: only before the order ships, one request at a time. */}
+        {!order.cancellationRequested && (order.status === 'pending' || order.status === 'processing') && (
+          <CancelOrderRequest orderId={order.id} />
+        )}
       </div>
     </>
   )

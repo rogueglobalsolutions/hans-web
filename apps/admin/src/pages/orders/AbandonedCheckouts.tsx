@@ -25,6 +25,8 @@ interface AbandonedCart {
   itemCount: number
   subtotal: number
   updatedAt: string
+  /** When the backend emailed the customer about this cart (only with ABANDONED_CART_EMAILS=on). */
+  reminderSentAt?: string | null
 }
 
 const IDLE_OPTIONS = [
@@ -73,7 +75,7 @@ function AbandonedCheckouts({ token }: { token: string }) {
       </div>
 
       <p className="orders-hint abandoned-intro">
-        Carts in the Hans app that still hold products but have not changed for a while. A cart leaves this list when
+        Carts in the Hans app and web store that still hold products but have not changed for a while. A cart leaves this list when
         the customer checks out or empties it.
       </p>
 
@@ -158,6 +160,11 @@ function AbandonedCheckouts({ token }: { token: string }) {
                         <div className="orders-cell-customer">
                           <span>{idleFor(cart.updatedAt)} ago</span>
                           <span className="orders-customer-email">{formatDate(cart.updatedAt)}</span>
+                          {cart.reminderSentAt && (
+                            <span className="orders-customer-email" title={formatDate(cart.reminderSentAt)}>
+                              Reminder emailed
+                            </span>
+                          )}
                         </div>
                       </td>
                     </tr>

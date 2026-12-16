@@ -2,21 +2,13 @@ import type { Metadata } from 'next'
 import { Geist } from 'next/font/google'
 import { SiteFooter } from '@/components/SiteFooter'
 import { SiteHeader } from '@/components/SiteHeader'
+import { storeUrl } from '@/lib/site'
 import './globals.css'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
   subsets: ['latin'],
 })
-
-// Public address of the store, for canonical links and share previews. Set STORE_URL in production.
-function storeUrl(): URL {
-  try {
-    return new URL(process.env.STORE_URL ?? 'http://localhost:3000')
-  } catch {
-    return new URL('http://localhost:3000')
-  }
-}
 
 export const metadata: Metadata = {
   metadataBase: storeUrl(),

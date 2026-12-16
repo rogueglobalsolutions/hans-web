@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { STORE_ROLES, type ApiResponse, type LoginData } from '@hans/shared'
 import { apiUrl } from '@/lib/api'
 import { clearAllLines } from '@/lib/cart'
+import { takeAfterLogin } from '@/lib/cartSync'
 import { createSession, deleteSession } from '@/lib/session'
 import { endVerification, startVerification } from '@/lib/verification'
 
@@ -64,7 +65,8 @@ async function routeAccount({ token, user }: LoginData, email: string): Promise<
 
   await endVerification()
   await createSession(token, user)
-  redirect('/')
+  // e.g. the cart reminder email's link sent a signed-out visitor here first.
+  redirect((await takeAfterLogin()) ?? '/')
 }
 
 // Server Actions only accept same-origin POSTs, which protects these from CSRF.

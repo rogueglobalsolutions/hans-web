@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import OrderDetail from './OrderDetail'
 import { IconSearch, Pagination, PaymentState, StatusPill } from './shared'
 import { API_BASE_URL, authHeaders, formatCurrency, formatDate, usePagedSearch, type AdminOrderSummary, type OrderStatus } from './utils'
@@ -38,10 +38,10 @@ function Orders({ token, userId }: OrdersProps) {
   const [hasMore, setHasMore] = useState(false)
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const location = useLocation()
-  const [selectedId, setSelectedId] = useState<string | null>(
-    () => (location.state as { orderId?: string } | null)?.orderId ?? null,
-  )
+  // The open order lives in the URL (/orders/<id>), so a link to it can be shared, bookmarked or emailed.
+  const navigate = useNavigate()
+  const selectedId = useParams<{ orderId?: string }>().orderId ?? null
+  const setSelectedId = (id: string | null) => navigate(id ? `/orders/${encodeURIComponent(id)}` : '/orders')
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all' | 'cancellation_requested'>('all')
   const { search, setSearch, debouncedSearch, page, setPage } = usePagedSearch()
   const { markFor, markSeen } = useOrderChangeMarks(orders)

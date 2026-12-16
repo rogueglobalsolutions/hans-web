@@ -197,7 +197,7 @@ function CustomerDetail({ token }: { token: string }) {
                       <tr
                         key={order.id}
                         className="products-row-clickable"
-                        onClick={() => navigate('/orders', { state: { orderId: order.id } })}
+                        onClick={() => navigate(`/orders/${encodeURIComponent(order.id)}`)}
                       >
                         <td className="customer-strong">{order.orderNumber}</td>
                         <td>{formatDate(order.createdAt)}</td>

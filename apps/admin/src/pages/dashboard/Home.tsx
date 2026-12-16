@@ -189,7 +189,7 @@ function Home({ token }: { token: string }) {
                     <tr
                       key={order.id}
                       className="products-row-clickable"
-                      onClick={() => navigate('/orders', { state: { orderId: order.id } })}
+                      onClick={() => navigate(`/orders/${encodeURIComponent(order.id)}`)}
                     >
                       <td className="home-order-number">{order.orderNumber}</td>
                       <td>{order.customer.name || order.customer.email}</td>

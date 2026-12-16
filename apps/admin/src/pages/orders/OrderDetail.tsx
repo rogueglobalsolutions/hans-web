@@ -499,6 +499,12 @@ function OrderDetail({ id, token, userId, onBack, onChanged }: OrderDetailProps)
           <dl className="orders-kv orders-kv-money">
             <dt>Subtotal</dt>
             <dd className="num">{formatCurrency(order.subtotal, order.currency)}</dd>
+            {(order.discount ?? 0) > 0 && (
+              <>
+                <dt>Discount{order.discountCode ? ` (${order.discountCode})` : ''}</dt>
+                <dd className="num">−{formatCurrency(order.discount ?? 0, order.currency)}</dd>
+              </>
+            )}
             <dt>Shipping</dt>
             <dd className="num">{formatCurrency(order.shippingFee, order.currency)}</dd>
             <dt>Tax</dt>

@@ -100,15 +100,6 @@ function IconCustomers() {
   )
 }
 
-function IconMarketing() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M2 8h3l7-4v12l-7-4H2Z" />
-      <path d="M15.5 7.5a3 3 0 0 1 0 5" />
-    </svg>
-  )
-}
-
 function IconDiscounts() {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -124,15 +115,6 @@ function IconContent() {
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 3h6l3 3v11H5Z" />
       <path d="M8 9h4M8 12h4M8 15h2" />
-    </svg>
-  )
-}
-
-function IconMarkets() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="10" cy="10" r="7" />
-      <path d="M3 10h14M10 3c2.5 2 2.5 12 0 14M10 3c-2.5 2-2.5 12 0 14" />
     </svg>
   )
 }
@@ -157,17 +139,6 @@ function IconStore() {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="M3 8 4 4h12l1 4M4 8v9h12V8M8 17v-5h4v5" />
-    </svg>
-  )
-}
-
-function IconApps() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="3" width="5" height="5" rx="1" />
-      <rect x="12" y="3" width="5" height="5" rx="1" />
-      <rect x="3" y="12" width="5" height="5" rx="1" />
-      <rect x="12" y="12" width="5" height="5" rx="1" />
     </svg>
   )
 }
@@ -261,7 +232,6 @@ const NAV_GROUPS: NavGroup[] = [
         children: [
           { label: 'Collections', path: '/products/collections' },
           { label: 'Inventory', path: '/products/inventory' },
-          { label: 'Gift cards', path: '/products/gift-cards', soon: true },
         ],
       },
       {
@@ -282,13 +252,6 @@ const NAV_GROUPS: NavGroup[] = [
   {
     heading: 'Marketing',
     items: [
-      {
-        label: 'Marketing',
-        path: '/marketing',
-        icon: <IconMarketing />,
-        soon: true,
-        children: [{ label: 'Automations', path: '/marketing/automations', soon: true }],
-      },
       { label: 'Discounts', path: '/discounts', icon: <IconDiscounts /> },
       { label: 'Push notifications', path: '/notifications', icon: <IconBell /> },
       { label: 'Banners', path: '/banners', icon: <IconContent /> },
@@ -297,7 +260,6 @@ const NAV_GROUPS: NavGroup[] = [
   {
     heading: 'Store',
     items: [
-      { label: 'Markets', path: '/markets', icon: <IconMarkets />, soon: true },
       { label: 'Finance', path: '/finance', icon: <IconFinance /> },
       { label: 'Analytics', path: '/analytics', icon: <IconAnalytics /> },
       { label: 'Online Store', path: '/online-store', icon: <IconStore /> },
@@ -306,7 +268,6 @@ const NAV_GROUPS: NavGroup[] = [
 ]
 
 const NAV_FOOTER: NavItem[] = [
-  { label: 'Apps', path: '/apps', icon: <IconApps />, soon: true },
   { label: 'Settings', path: '/settings', icon: <IconSettings /> },
 ]
 
@@ -351,25 +312,23 @@ function findActiveItem(pathname: string, items: NavItem[] = NAV_ITEMS) {
   )
 }
 
-function PlaceholderContent() {
-  const location = useLocation()
-  const activeItem = findActiveItem(location.pathname)
-  const activeChild = activeItem?.children?.find((child) => child.path === location.pathname)
-  const title = activeChild?.label ?? activeItem?.label ?? 'Not found'
+function NotFoundContent() {
+  const navigate = useNavigate()
 
   return (
     <>
       <div className="dash-content-header">
-        <h1>{title}</h1>
+        <h1>Page not found</h1>
       </div>
       <div className="empty-state">
         <span className="empty-state-icon" aria-hidden="true">
-          {activeItem?.icon ?? <IconHome />}
+          <IconHome />
         </span>
-        <p className="empty-state-title">{title} is coming soon</p>
-        <p className="empty-state-text">
-          This part of the Hans Biomed admin is not built yet. Everything else in the menu works today.
-        </p>
+        <p className="empty-state-title">There is no page at this address</p>
+        <p className="empty-state-text">The link may be old or mistyped. Pick a page from the menu, or go back to Home.</p>
+        <button type="button" className="dash-filter-btn" onClick={() => navigate('/')}>
+          Go to Home
+        </button>
       </div>
     </>
   )
@@ -584,6 +543,7 @@ function Dashboard({ user, token, onLogout, onUserUpdate }: DashboardProps) {
             <Route path="/orders/shipping-labels" element={<ShippingLabels token={token} />} />
             <Route path="/messages" element={<Messages token={token} user={user} />} />
             <Route path="/orders" element={<Orders token={token} userId={user.id} />} />
+            <Route path="/orders/:orderId" element={<Orders token={token} userId={user.id} />} />
             <Route path="/products" element={<Products token={token} />} />
             <Route path="/products/collections" element={<Collections token={token} />} />
             <Route path="/products/inventory" element={<Inventory token={token} />} />
@@ -603,7 +563,7 @@ function Dashboard({ user, token, onLogout, onUserUpdate }: DashboardProps) {
             <Route path="/trainings/new" element={<TrainingForm token={token} />} />
             <Route path="/trainings/:trainingId" element={<TrainingDetail token={token} />} />
             <Route path="/trainings/:trainingId/edit" element={<TrainingForm token={token} />} />
-            <Route path="*" element={<PlaceholderContent />} />
+            <Route path="*" element={<NotFoundContent />} />
           </Routes>
           )}
         </main>
