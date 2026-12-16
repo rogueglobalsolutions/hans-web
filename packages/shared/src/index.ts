@@ -42,6 +42,46 @@ export interface CommerceProductVariant {
   sku?: string | null
 }
 
+export type ProductReviewStatus = 'PENDING' | 'APPROVED' | 'HIDDEN'
+
+export interface ProductReviewMedia {
+  id: string
+  kind: 'IMAGE' | 'VIDEO'
+  /** Backend path such as /uploads/review-media/<file>; private, so it needs the customer's token. */
+  url: string
+  mimeType: string
+}
+
+export interface ProductReview {
+  id: string
+  productId: string
+  rating: number
+  body: string
+  status: ProductReviewStatus
+  /** First name and last initial, e.g. "Maria S." */
+  reviewerName: string
+  createdAt: string
+  media: ProductReviewMedia[]
+}
+
+export interface ProductReviewSummary {
+  /** Mean of approved ratings, one decimal; null when there are none. */
+  averageRating: number | null
+  reviewCount: number
+  /** Units in paid orders that were not cancelled. */
+  totalSold: number
+}
+
+export interface ProductReviewsPage {
+  summary: ProductReviewSummary
+  reviews: ProductReview[]
+  hasMore: boolean
+  /** The viewer's own review in any status, so they can see it while it waits for approval. */
+  mine: ProductReview | null
+  /** True for a medical professional with a delivered order of this product and no review yet. */
+  canReview: boolean
+}
+
 export interface CommerceProduct {
   id: string
   name: string

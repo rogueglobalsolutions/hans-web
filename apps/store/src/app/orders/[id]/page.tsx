@@ -3,7 +3,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { backendFetch } from '@/lib/api'
-import { requireUser } from '@/lib/auth'
+import { getCurrentUser, requireUser } from '@/lib/auth'
+import { getMyReviewedProducts } from '@/lib/reviews'
+import { Stars } from '@/components/Stars'
 import { formatMoney, getStorefront, productImage } from '@/lib/catalog'
 import { orderDate, statusTone } from '@/lib/orders'
 import OrderTracking, { type Tracking } from '@/components/OrderTracking'
@@ -18,6 +20,7 @@ interface Order {
   cancellationRequestReason?: string | null
   status: string
   medStatus?: string
+  deliveryStatus?: string
   trackingUrl?: string | null
   courierName?: string | null
   createdAt?: string
@@ -59,6 +62,10 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
   // An item opens its product page while the product is still in the store; an item whose product
   // was since removed stays plain text instead of leading to "page not found".
   const live = new Set((await getStorefront().catch(() => null))?.products.map((p) => p.id) ?? [])
+  // After delivery a medical professional may review each product (optional), once per product.
+  const user = await getCurrentUser()
+  const delivered = order.status !== 'cancelled' && (order.status === 'delivered' || order.deliveryStatus === 'delivered')
+  const reviewed = delivered && user?.role === 'MED' ? await getMyReviewedProducts() : null
   return (
     <>
       {placed && (
@@ -97,6 +104,11 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
       {status !== 'Cancelled' && status !== 'Pending Payment' && (
         <OrderTracking status={status} tracking={order.tracking ?? null} />
       )}
+      {reviewed && order.items.some((i) => i.productId && live.has(i.productId) && !reviewed.has(i.productId)) && (
+        <p className="mt-6 text-[13px] text-ink-2">
+          Your order was delivered. If you have a moment, review the products below. It is optional and helps other medical professionals choose.
+        </p>
+      )}
       <ul className="mt-6 divide-y divide-rule overflow-hidden rounded-[var(--radius-card)] border border-card-border bg-plate">
         {order.items.map((item) => {
           const image = productImage(item.imageUrl)
@@ -117,6 +129,9 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
               )}
               {item.variantLabel && <p className="text-[11.5px] text-ink-3">{item.variantLabel}</p>}
               <p className="text-[11.5px] text-ink-3">Qty {item.quantity}</p>
+              {reviewed && href && item.productId && (
+                <ReviewState productId={item.productId} state={reviewed.get(item.productId)} />
+              )}
             </div>
             <p className="tabular-nums">{formatMoney(item.lineTotal)}</p>
           </li>
@@ -143,5 +158,26 @@ async function OrderView({ params, searchParams }: { params: PageProps<'/orders/
         )}
       </div>
     </>
+  )
+}
+
+/** Under a delivered item: a link to review it, or what became of the review already written. */
+function ReviewState({ productId, state }: { productId: string; state?: { status: string; rating: number } }) {
+  if (!state) {
+    return (
+      // Above the row's full-size product link, so this one is the one clicked.
+      <Link
+        href={`/products/${productId}#write-review`}
+        className="relative z-10 mt-2 inline-flex h-8 items-center rounded-full border border-navy px-3.5 text-[12px] font-semibold text-navy hover:bg-plate"
+      >
+        Write a review
+      </Link>
+    )
+  }
+  return (
+    <p className="mt-2 flex items-center gap-2 text-[11.5px] text-ink-3">
+      <Stars value={state.rating} size={13} />
+      {state.status === 'APPROVED' ? 'You reviewed this' : state.status === 'PENDING' ? 'Review waiting for approval' : 'Review not published'}
+    </p>
   )
 }

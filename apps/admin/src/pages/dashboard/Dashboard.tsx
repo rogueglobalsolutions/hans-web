@@ -7,6 +7,7 @@ import DraftEditor from '../orders/drafts/DraftEditor'
 import Products from '../products/Products'
 import Collections from '../products/Collections'
 import Inventory from '../products/Inventory'
+import Reviews from '../reviews/Reviews'
 import Customers from '../customers/Customers'
 import Segments from '../customers/Segments'
 import TrainingParticipants from '../customers/TrainingParticipants'
@@ -51,7 +52,7 @@ interface NavChild {
   /** Not built yet: shown grayed out and not clickable. */
   soon?: boolean
   /** Shows a live count next to the label. */
-  badge?: 'verifications'
+  badge?: 'verifications' | 'reviews'
 }
 
 interface NavItem {
@@ -232,6 +233,7 @@ const NAV_GROUPS: NavGroup[] = [
         children: [
           { label: 'Collections', path: '/products/collections' },
           { label: 'Inventory', path: '/products/inventory' },
+          { label: 'Reviews', path: '/products/reviews', badge: 'reviews' },
         ],
       },
       {
@@ -288,6 +290,7 @@ const WIDE_CONTENT_PATHS = new Set([
   '/products',
   '/products/collections',
   '/products/inventory',
+  '/products/reviews',
   '/customers',
   '/customers/segments',
   '/customers/segments/contest',
@@ -368,6 +371,14 @@ function Dashboard({ user, token, onLogout, onUserUpdate }: DashboardProps) {
     return res.ok && json.success && Array.isArray(json.data) ? json.data.length : 0
   })
   const pendingCount = pendingReviews.data ?? 0
+
+  // Product reviews waiting for approval, shown next to Products > Reviews.
+  const pendingProductReviews = useRemote(isSalesRep ? null : `pending-product-reviews:${token}:${location.pathname}`, async () => {
+    const res = await fetch(`${API_BASE_URL}/api/admin/commerce/reviews?status=PENDING&limit=1`, { headers: authHeaders(token) })
+    const json = await res.json()
+    return res.ok && json.success ? Number(json.data?.counts?.PENDING ?? 0) : 0
+  })
+  const productReviewCount = pendingProductReviews.data ?? 0
 
   // Appointment requests waiting for review, shown next to Appointments.
   const pendingAppointments = useRemote(isSalesRep ? null : `pending-appointments:${token}:${location.pathname}`, async () => {
@@ -464,6 +475,11 @@ function Dashboard({ user, token, onLogout, onUserUpdate }: DashboardProps) {
                           {pendingCount}
                         </span>
                       )}
+                      {child.badge === 'reviews' && productReviewCount > 0 && (
+                        <span className="dash-nav-badge" aria-label={`${productReviewCount} waiting for approval`} title="Waiting for approval">
+                          {productReviewCount}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -547,6 +563,7 @@ function Dashboard({ user, token, onLogout, onUserUpdate }: DashboardProps) {
             <Route path="/products" element={<Products token={token} />} />
             <Route path="/products/collections" element={<Collections token={token} />} />
             <Route path="/products/inventory" element={<Inventory token={token} />} />
+            <Route path="/products/reviews" element={<Reviews token={token} />} />
             <Route path="/customers" element={<Customers token={token} />} />
             <Route path="/customers/segments" element={<Segments token={token} />} />
             <Route path="/customers/segments/contest" element={<Segments token={token} />} />

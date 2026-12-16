@@ -19,12 +19,15 @@ export function ImageLightbox({
   open,
   start,
   onClose,
+  unoptimized = false,
 }: {
   images: string[]
   name: string
   open: boolean
   start: number
   onClose: (index: number) => void
+  /** For private photos (review media): the image optimizer cannot send the customer's session. */
+  unoptimized?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -200,7 +203,7 @@ export function ImageLightbox({
                   transition: dragging ? 'none' : 'transform 220ms var(--ease-out-expo)',
                 }}
               >
-                <Image key={current} src={current} alt={name} fill sizes="100vw" quality={90} draggable={false} className="object-contain p-4 sm:p-10" />
+                <Image key={current} src={current} alt={name} fill sizes="100vw" quality={90} unoptimized={unoptimized} draggable={false} className="object-contain p-4 sm:p-10" />
               </div>
             )}
           </div>

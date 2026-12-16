@@ -6,6 +6,8 @@ import { AddToCart, type VariantOption } from '@/components/AddToCart'
 import { IconChevronLeft, IconLock, IconShield, IconTruck } from '@/components/icons'
 import { ProductGallery } from '@/components/ProductGallery'
 import { ProductCard } from '@/components/ProductCard'
+import { ProductReviews, ReviewSummaryLine } from '@/components/ProductReviews'
+import { getProductReviews } from '@/lib/reviews'
 import { getCurrentUser } from '@/lib/auth'
 import { formatMoney, getCommerceItems, getPriceBook, getStorefront, productImage } from '@/lib/catalog'
 
@@ -72,6 +74,8 @@ async function Product({ params }: { params: PageProps<'/products/[id]'>['params
   const prices = await getPriceBook()
   const price = prices?.get(product.id)
   const user = await getCurrentUser()
+  // Signed-in only, like prices: ratings, reviews and units sold.
+  const reviews = user ? await getProductReviews(product.id) : null
   const commerce = (await getCommerceItems())?.get(product.id)
   // Options read cheapest first (1 pouch, 20 pouches, 40 ...), whatever order they were created in.
   const sortedVariants = [...(commerce?.variants ?? [])].sort(
@@ -173,6 +177,7 @@ async function Product({ params }: { params: PageProps<'/products/[id]'>['params
                   {product.inStock ? 'In stock' : 'Out of stock'}
                 </span>
               </div>
+              {reviews && <ReviewSummaryLine page={reviews} />}
             </div>
 
             {/* Buyers get a live price inside AddToCart (it follows the chosen option); others see the range here. */}
@@ -226,6 +231,8 @@ async function Product({ params }: { params: PageProps<'/products/[id]'>['params
           </aside>
         </div>
       </div>
+
+      {reviews && <ProductReviews page={reviews} productId={product.id} productName={product.name} />}
 
       {related.length > 0 && (
         <section aria-labelledby="related">
